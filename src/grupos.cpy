@@ -598,6 +598,10 @@ leer-mascara-suave.
         move 0 to eg-suave
         exit paragraph
     end-if
+    if fr-apuntando = 1
+        move 20 to fr-mal
+        exit paragraph
+    end-if
     if eg-mascara-tope >= max-mascaras or llamada-n >= 24 or capa-n > 36
         exit paragraph
     end-if

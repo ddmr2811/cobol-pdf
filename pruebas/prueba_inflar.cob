@@ -23,6 +23,9 @@ working-storage section.
 01  sal-max                 binary-double.
 01  sal-fin                 binary-double.
 01  estado                  binary-long.
+01  modo                    binary-long value 0.
+01  cero                    binary-double value 0.
+01  corte                   pic x(24).
 
 procedure division.
 principal.
@@ -43,7 +46,8 @@ principal.
 
     compute sal-ini = ent-fin + 1
     compute sal-max = ent-fin + function numval(maximo-texto)
-    call "inflar" using zona ent-ini ent-fin sal-ini sal-max sal-fin estado
+    call "inflar" using zona zona ent-ini ent-fin sal-ini sal-max sal-fin
+        estado modo sal-max cero corte
 
     if estado = 0
         move 2 to acceso

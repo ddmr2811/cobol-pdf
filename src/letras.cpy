@@ -24,7 +24,25 @@ preparar-contorno.
                 perform cargar-letra-type1
         end-evaluate
     end-if
-    move contorno-n to hecha-fin(letra).
+    move contorno-n to hecha-fin(letra)
+    move 0 to hecha-caja(letra)
+    move 0 to hecha-x0(letra) hecha-x1(letra) hecha-y0(letra)
+        hecha-y1(letra)
+    perform varying contorno-i from hecha-ini(letra) by 1
+            until contorno-i > hecha-fin(letra)
+        if con-x(contorno-i) < hecha-x0(letra)
+            move con-x(contorno-i) to hecha-x0(letra)
+        end-if
+        if con-x(contorno-i) > hecha-x1(letra)
+            move con-x(contorno-i) to hecha-x1(letra)
+        end-if
+        if con-y(contorno-i) < hecha-y0(letra)
+            move con-y(contorno-i) to hecha-y0(letra)
+        end-if
+        if con-y(contorno-i) > hecha-y1(letra)
+            move con-y(contorno-i) to hecha-y1(letra)
+        end-if
+    end-perform.
 
 contorno-mover.
     if contorno-n < max-contorno
@@ -43,11 +61,14 @@ contorno-linea.
 *> ------------------------------------------------------------- TrueType
 cargar-letra-tt.
     move 1 to tt-n
+    move 0 to tt-pasos
     move gid to tt-gid(1)
     move 0 to tt-nivel(1)
     move 1000000000 to tt-m(1 1) tt-m(1 4)
     move 0 to tt-m(1 2) tt-m(1 3) tt-m(1 5) tt-m(1 6)
-    perform until tt-n = 0
+*>  Una letra hecha de tantas piezas es que se contiene a si misma.
+    perform until tt-n = 0 or tt-pasos > 1000
+        add 1 to tt-pasos
         move tt-uno(tt-n) to tt-actual
         subtract 1 from tt-n
         perform abrir-letra-tt

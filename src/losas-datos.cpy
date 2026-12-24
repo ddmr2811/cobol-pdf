@@ -1,11 +1,13 @@
 *> ==================================================== Grupos que se repiten
 *> Un grupo aislado sale siempre igual, asi que si se pide muchas veces en
-*> pequeno se dibuja una vez en una losa de 128 x 128, con sus reducciones a la
+*> pequeno se dibuja una vez en una losa cuadrada, con sus reducciones a la
 *> mitad, y las demas copias se toman de ahi.
-78  losa-lado               value 128.
-78  losa-puntos             value 21845.
+*> Lado de la losa que se mira. En el repaso, el que haga falta entre dos.
+01  losa-lado               binary-long value 128.
+01  losa-menor              binary-long value 128.
+01  losa-mayor              binary-long value 128.
 78  max-losas               value 60.
-78  losa-pedidos            value 64.
+01  losa-desde              binary-long value 64.
 01  pedidos.
     05 ped-n                binary-long value 0.
     05 ped                  occurs 500.
@@ -21,6 +23,8 @@
     05 losa                 occurs 60.
        10 losa-dic          binary-double.
        10 losa-lista        binary-long.
+       10 losa-tam          binary-long.
+       10 losa-base         binary-long.
        10 losa-clave        pic x(412).
 01  losa-i                  binary-long value 0.
 01  losa-estado             pic x(412).
@@ -31,9 +35,11 @@
 *> cuatro puntos deja la media en el octeto alto de cada parte.
 01  losa-puntero            usage pointer value null.
 01  losa-memoria            based.
-    05 lt                   binary-double occurs 1310700.
-    05 lt-partes redefines lt occurs 1310700.
+    05 lt                   binary-double occurs 20971500.
+    05 lt-partes redefines lt occurs 20971500.
        10 lt-c              binary-short unsigned occurs 4.
+*> Lo que ya esta ocupado de losa-memoria.
+01  losa-libre              binary-long value 0.
 01  losa-ini                binary-long.
 01  losa-de                 binary-long.
 01  losa-a                  binary-long.
@@ -49,6 +55,7 @@
 01  los-ox                  binary-double.
 01  los-oy                  binary-double.
 01  los-largo               binary-double.
+01  los-pide                binary-double.
 01  los-det                 pic s9(36) comp-3.
 *> Paso por la losa al avanzar un pixel, con 16 bits de fraccion.
 01  los-dux                 binary-double.

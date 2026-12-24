@@ -8,11 +8,14 @@ El código de `src/`, `pruebas/`, `herramientas/` y `terceros/gnucobol.sh` se es
 | GMP 6.3.0 | aritmética de `libcob` | LGPL-3.0 o posterior, o GPL-2.0 o posterior | no se incluye; lo baja el mismo guion |
 | GNU M4 1.4.19 | compilar GMP | GPL-3.0 o posterior | solo se baja si el sistema no tiene `m4` |
 | Liberation Sans, Serif y Mono | letras cuando el PDF no trae las suyas | SIL OFL 1.1 | `recursos/fuentes/liberation` |
+| Nimbus Roman, D050000L y Standard Symbols PS, de URW | Times, Zapf Dingbats y Symbol cuando el PDF no los trae | AGPL 3.0, con la excepción de URW para los documentos que las incluyen | `recursos/fuentes/urw` |
 | DejaVu Sans | símbolos que faltan en Liberation | licencia de Bitstream Vera y DejaVu | `recursos/fuentes/dejavu` |
 | Droid Sans Fallback | chino, japonés y coreano | Apache 2.0 | `recursos/fuentes/droid` |
 | CMap de Adobe para GB1, CNS1, Japan1 y Korea1 | pasar códigos de letra a glifos y a Unicode | BSD de tres cláusulas | `recursos/cmap/cMap`, sin cambios; `recursos/cmap/unicode` se genera a partir de ellos con `herramientas/generar_unicode.py` |
 
 Los textos de las licencias de `recursos` están en `recursos/licencias`.
+
+La tabla que relaciona las letras de Calibri con Unicode (`orden-calibri-texto`, en `src/texto-datos.cpy`) coincide con la de [pdf.js](https://github.com/mozilla/pdf.js), de Mozilla, con licencia Apache 2.0. Es el único dato que viene de otro lector de PDF, además de los colores de tinta que se explican más abajo.
 
 Los nombres de letras, los códigos de fax, las tablas de JBIG2, JPEG 2000 y cifrado y los datos parecidos salen de las normas públicas de cada formato.
 

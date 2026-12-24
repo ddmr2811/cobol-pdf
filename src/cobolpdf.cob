@@ -9,19 +9,28 @@ data division.
 working-storage section.
 copy "datos.cpy".
 copy "texto-datos.cpy".
+copy "diminutas-datos.cpy".
 copy "imagen-datos.cpy".
 copy "anotaciones-datos.cpy".
+copy "gigantes-datos.cpy".
+copy "inflado-datos.cpy".
 copy "reparto-datos.cpy".
+copy "franjas-datos.cpy".
 copy "lotes-datos.cpy".
 copy "mosaicos-datos.cpy".
+copy "telas-datos.cpy".
+copy "aplazados-datos.cpy".
 copy "losas-datos.cpy".
+copy "fino-datos.cpy".
+copy "seguidas-datos.cpy".
+copy "calcos-datos.cpy".
 
 procedure division.
 principal.
     perform leer-reloj
     move ahora to inicio
     perform leer-argumentos
-    display '{"paso":"motor","nombre":"COBOL PDF","version":"0.4.0"}'
+    display '{"paso":"motor","nombre":"COBOL PDF","version":"0.6.0"}'
     perform vaciar-salida
     move "abrir" to fase
     perform preparar-tablas
@@ -60,15 +69,18 @@ abierto.
     move 0 to return-code
     stop run.
 
-*> Con varias paginas, cada una se dibuja en un proceso hijo que hereda el
-*> documento abierto. Asi todas empiezan igual y un fallo no afecta al resto.
+*> Con varias paginas, las dibuja un proceso hijo que hereda el documento
+*> abierto. Asi un fallo no afecta al resto: sigue otro hijo.
 repartir-paginas.
     move 0 to peor-codigo
+    perform pedir-cuenta
     perform varying pedida-i from 1 by 1 until pedida-i > pedidas-n
+        move pedida-i to hechas-aqui
+        perform apuntar-hechas
         move pedida(pedida-i) to pagina-pedida
         call "CBL_GC_FORK" returning proceso
         if proceso = 0
-            perform una-pagina
+            perform paginas-seguidas
             move 0 to return-code
             stop run
         end-if
@@ -83,6 +95,7 @@ repartir-paginas.
                 move -1 to salida-hijo
             end-if
         end-if
+        perform mirar-hechas
         if salida-hijo < 0 or salida-hijo > 4 or proceso < 0
             move pagina-pedida to num-texto-c
             display '{"paso":"pagina","n":' function trim(num-texto-c)
@@ -116,6 +129,10 @@ una-pagina.
     perform preparar-estado
     perform dibujar-pagina
     perform juntar-partes
+    perform mirar-fino
+    if fino > 1
+        perform repasar-fino
+    end-if
     perform calcular-segundos
     move 0 to tolerante
     perform guardar-ppm
@@ -290,30 +307,31 @@ cargar-fichero.
         perform fallo-sistema
     end-if
     move desplazamiento to doc-largo
-    if doc-largo > max-doc
-        move "fichero de mas de 512 MB" to fallo-detalle
-        perform fallo-no-admitido
-    end-if
     if doc-largo < 32
         move "fichero demasiado corto para ser un PDF" to fallo-detalle
         move 1 to reparado
         perform fallo-no-valido
     end-if
-    move max-reserva to reserva
+    compute reserva = max-reserva + 65536
     call "calloc" using by value reserva uno-largo returning puntero
+    compute puntero-num = (function integer(puntero-num / 65536) + 1) * 65536
     set address of zona to puntero
     compute punto = function length(objetos)
     call "calloc" using by value punto uno-largo returning puntero
     set address of objetos to puntero
-    move 0 to desplazamiento indicador
-    move doc-largo to cantidad
-    call "CBL_READ_FILE" using manejador desplazamiento cantidad
-        indicador zona
-    if return-code not = 0
-        move "no se puede leer el fichero" to fallo-detalle
-        perform fallo-sistema
+    if doc-largo > max-doc
+        perform cargar-fichero-enorme
+    else
+        move 0 to desplazamiento indicador
+        move doc-largo to cantidad
+        call "CBL_READ_FILE" using manejador desplazamiento cantidad
+            indicador zona
+        if return-code not = 0
+            move "no se puede leer el fichero" to fallo-detalle
+            perform fallo-sistema
+        end-if
+        call "CBL_CLOSE_FILE" using manejador
     end-if
-    call "CBL_CLOSE_FILE" using manejador
     perform varying punto from 1 by 1 until punto > 1024
         if doc(punto:5) = "%PDF-"
             exit perform
@@ -327,6 +345,39 @@ cargar-fichero.
     compute pos-nula = doc-largo + 2
     move "null " to doc(pos-nula:5)
     compute zona-fin = doc-largo + 8.
+
+*> De un fichero que no cabe se ponen seguidos el principio y el final. Lo de
+*> en medio solo puede ser un stream, que se lee del fichero cuando toca.
+cargar-fichero-enorme.
+    move mitad-doc to hueco-ini
+    compute cola-ini = function integer((doc-largo - mitad-doc) / 65536)
+        * 65536
+    compute cantidad-mapa = doc-largo - cola-ini
+    compute hueco-largo = cola-ini - hueco-ini
+    set puntero to address of zona
+    call "mmap" using by value puntero hueco-ini 3 18 fichero-num cero-largo
+        returning puntero
+    if puntero-num not = -1
+        set puntero to address of doc(hueco-ini + 1:1)
+        call "mmap" using by value puntero cantidad-mapa 3 18 fichero-num
+            cola-ini returning puntero
+    end-if
+    if puntero-num = -1
+        move "no se puede leer el fichero" to fallo-detalle
+        perform fallo-sistema
+    end-if
+    compute doc-largo = hueco-ini + cantidad-mapa.
+
+*> De una posicion del fichero, desde 0, a la de doc. Sale 0 si no se cargo.
+situar-en-doc.
+    add 1 to en-fichero giving en-doc
+    if hueco-largo > 0 and en-fichero >= hueco-ini
+        if en-fichero < hueco-ini + hueco-largo
+            move 0 to en-doc
+        else
+            subtract hueco-largo from en-doc
+        end-if
+    end-if.
 
 guardar-ppm.
     move ancho-px to num-texto-a
@@ -374,15 +425,24 @@ copy "operadores.cpy".
 copy "funciones.cpy".
 copy "lotes.cpy".
 copy "mosaicos.cpy".
+copy "telas.cpy".
 copy "losas.cpy".
+copy "fino.cpy".
+copy "seguidas.cpy".
+copy "calcos.cpy".
 copy "degradados.cpy".
 copy "grupos.cpy".
 copy "trazado.cpy".
+copy "aplazados.cpy".
 copy "texto.cpy".
+copy "diminutas.cpy".
 copy "fuentes.cpy".
 copy "letras.cpy".
 copy "imagen.cpy".
+copy "gigantes.cpy".
+copy "inflado.cpy".
 copy "reparto.cpy".
+copy "franjas.cpy".
 
 *> ====================================================== Avisos y fallos
 *> Un aviso sale por stderr y no detiene el dibujo.

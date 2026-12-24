@@ -43,9 +43,11 @@ fi
     if [ "$(uname)" = Darwin ]; then
         echo "78  clave-nucleos           value 58."
         echo "78  mapa-compartido         value 4097."
+        echo "78  mapa-propio             value 4098."
     else
         echo "78  clave-nucleos           value 84."
         echo "78  mapa-compartido         value 33."
+        echo "78  mapa-propio             value 34."
     fi
 } > build/copias/rutas.cpy
 opciones=(-free -x -O2 -fnotrunc -I src -I build/copias ${enlace[@]+"${enlace[@]}"})

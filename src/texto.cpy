@@ -1,9 +1,17 @@
 *> ==================================================== Operadores de texto
 mover-linea.
-    compute ml(5) = (operando(1) * ml(1) + operando(2) * ml(3))
-        / 1000000000 + ml(5)
-    compute ml(6) = (operando(1) * ml(2) + operando(2) * ml(4))
-        / 1000000000 + ml(6)
+    move operando(1) to sp-a
+    move ml(1) to sp-b
+    move operando(2) to sp-c
+    move ml(3) to sp-d
+    move ml(5) to sp-mas
+    perform sumar-productos
+    move sp-r to ml(5)
+    move ml(2) to sp-b
+    move ml(4) to sp-d
+    move ml(6) to sp-mas
+    perform sumar-productos
+    move sp-r to ml(6)
     move matriz-linea to matriz-texto.
 
 linea-siguiente.
@@ -16,6 +24,11 @@ linea-siguiente.
 *> Lo ya buscado se recuerda, porque hay paginas que cambian de fuente un
 *> millon de veces. Solo vale para el fichero, que no cambia de sitio.
 elegir-fuente.
+    if op-nombre = nof-ultimo and recursos-pos = nof-ultimo-rec
+            and recursos-padre = nof-ultimo-padre
+        move nof-ultima to eg-fuente fu
+        exit paragraph
+    end-if
     move op-nombre(1:16) to nof-letras
     compute nof-suma = nof-parte(1) + nof-parte(2) * 3 + nof-parte(3) * 5
         + nof-parte(4) * 7
@@ -24,7 +37,10 @@ elegir-fuente.
     if nof-fuente(nof-i) > 0 and nof-recursos(nof-i) = recursos-pos
             and nof-padre(nof-i) = recursos-padre
             and nof-nombre(nof-i) = op-nombre
-        move nof-fuente(nof-i) to eg-fuente fu
+        move nof-fuente(nof-i) to eg-fuente fu nof-ultima
+        move op-nombre to nof-ultimo
+        move recursos-pos to nof-ultimo-rec
+        move recursos-padre to nof-ultimo-padre
         exit paragraph
     end-if
     perform buscar-fuente
@@ -202,6 +218,10 @@ dibujar-texto.
 
 dibujar-texto-suelto.
     move 1 to tex-i
+    perform mirar-diminutas
+    if dim-vale = 1
+        perform dibujar-diminutas
+    end-if
     perform until tex-i > tex-largo
         perform leer-codigo
         perform medir-codigo
@@ -380,6 +400,12 @@ dibujar-letra-propia.
     if fu-sustituta(fu) = 1
         perform estirar-sustituta
     end-if
+    if eg-tr = 0 and recorte-texto = 0
+        perform mirar-si-toca
+        if letra-fuera = 1
+            exit paragraph
+        end-if
+    end-if
 *>  Las letras de un recorte se juntan, pero cada una se pinta sola.
     move 0 to letra-aparte
     if recorte-texto = 0
@@ -422,6 +448,57 @@ dibujar-letra-propia.
     if letra-aparte = 1
         perform unir-letra
     end-if.
+
+*> letra-fuera = 1 si la letra no llega al centro de ninguna subfila que se
+*> pinte aqui. Se decide con su caja y dos partes de 65536 de margen.
+mirar-si-toca.
+    move 0 to letra-fuera
+    set alto-a-p to address of en-nada(gl-b * hecha-x0(letra) + 1)
+    set alto-b-p to address of en-nada(gl-b * hecha-x1(letra) + 1)
+    if alto-a > alto-b
+        move alto-a to alto-t
+        move alto-b to alto-a
+        move alto-t to alto-b
+    end-if
+    set alto-c-p to address of en-nada(gl-d * hecha-y0(letra) + 1)
+    set alto-d-p to address of en-nada(gl-d * hecha-y1(letra) + 1)
+    if alto-c > alto-d
+        move alto-c to alto-t
+        move alto-d to alto-c
+        move alto-t to alto-d
+    end-if
+    set alto-ini-p to address of en-nada(
+        (alto-a + alto-c + ori-y - 131072) * 8 + 2146959360 + 1)
+    set alto-fin-p to address of en-nada(
+        (alto-b + alto-d + ori-y + 131072) * 8 + 2146959360 + 1)
+    if alto-ini = alto-fin
+        move 1 to letra-fuera
+        exit paragraph
+    end-if
+    set ahi-p to address of en-nada(eg-rec-y0 * 8 + 1)
+    if alto-fin <= ahi
+        move 1 to letra-fuera
+        exit paragraph
+    end-if
+    set ahi-p to address of en-nada(eg-rec-y1 * 8 + 1)
+    if alto-ini >= ahi
+        move 1 to letra-fuera
+        exit paragraph
+    end-if
+*>  En las pequenas se mira tambien si alguna de sus filas es de este proceso.
+    set ahi-p to address of en-nada(alto-fin + cero - alto-ini + 1)
+    if ahi > 16 or alto-ini < 0
+        exit paragraph
+    end-if
+    set ahi-p to address of en-nada(alto-ini / 8 + 1)
+    set alli-p to address of en-nada((alto-fin + cero - 1) / 8 + 1)
+    move 1 to letra-fuera
+    perform varying ahi from ahi by 1 until ahi > alli
+        if fila-mia(ahi + 1) = 1
+            move 0 to letra-fuera
+            exit perform
+        end-if
+    end-perform.
 
 *> Pone detras de la letra las anteriores del recorte: el orden da igual.
 unir-letra.
@@ -500,6 +577,12 @@ dibujar-letra-type3.
     if glifo-de-codigo(fu codigo + 1) = 0
         exit paragraph
     end-if
+    move glifo-de-codigo(fu codigo + 1) to num-doble
+    move type3-pos(num-doble) to stream-dic
+    perform mirar-si-dentro
+    if ya-dentro = 1
+        exit paragraph
+    end-if
     perform entrar-llamada
     move tex-largo to t3-largo(llamada-n)
     move tex-cadena(1:1024) to t3-cadena(llamada-n)
@@ -510,8 +593,6 @@ dibujar-letra-type3.
     add 1 to cursor-n
     move lugar to cursor-lugar(cursor-n)
     move lim to cursor-lim(cursor-n)
-    move glifo-de-codigo(fu codigo + 1) to num-doble
-    move type3-pos(num-doble) to stream-dic
     move matriz-texto to matriz-a
     compute ma(5) = ma(5) + eg-ts * ma(3) / 1000000000
     compute ma(6) = ma(6) + eg-ts * ma(4) / 1000000000

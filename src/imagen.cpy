@@ -290,8 +290,17 @@ leer-cabecera-imagen.
 *> Deja un canal por componente, de 8 bits, en la tabla ca.
 cargar-canales.
     move ima-dic to stream-dic
+    if ima-hay-clave = 0
+        move 1 to gi-pide
+    end-if
     perform cargar-stream
+    move 0 to gi-pide
     move 0 to ima-ycc ima-un-bit
+    if ima-gigante = 1
+        move ima-w to ca-w(1)
+        move ima-h to ca-h(1)
+        exit paragraph
+    end-if
     evaluate true
         when filtro-imagen = "DCT"
             perform canales-de-jpeg
@@ -499,7 +508,13 @@ remuestrear-alfa.
     move 1 to ca-i
     move ih-ini(ih-i 2) to re-q
     move 1 to re-tpaso
-    perform remuestrear-canal
+    if ima-gigante = 1
+        compute gi-destino = ih-ini(ih-i 2) - 1
+        move 1 to gi-canales
+        perform reducir-gigante
+    else
+        perform remuestrear-canal
+    end-if
     if ima-invertida = 1
         move ih-ini(ih-i 2) to ca-q
         perform ima-puntos times
@@ -755,11 +770,17 @@ montar-color.
         move 0 to ih-ini(ih-i 1)
         exit paragraph
     end-if
-    perform varying ca-i from 1 by 1 until ca-i > ima-nc
-        compute re-q = tx-temporal + ca-i
-        move ima-nc to re-tpaso
-        perform remuestrear-canal
-    end-perform
+    if ima-gigante = 1
+        move tx-temporal to gi-destino
+        move ima-nc to gi-canales
+        perform reducir-gigante
+    else
+        perform varying ca-i from 1 by 1 until ca-i > ima-nc
+            compute re-q = tx-temporal + ca-i
+            move ima-nc to re-tpaso
+            perform remuestrear-canal
+        end-perform
+    end-if
     if ima-ycc = 1
         perform convertir-ycc
     end-if
@@ -1002,6 +1023,15 @@ remuestrear.
         end-perform
         exit paragraph
     end-if
+    perform preparar-ejes
+    if re-h >= re-th or img-fino > 0
+        perform reducir-filas
+    else
+        perform ampliar-filas
+    end-if.
+
+*> Que puntos caen en cada uno de los finales, y el peso total de cada uno.
+preparar-ejes.
     if re-w not = re-hecho-w or re-tw not = re-hecho-tw
             or re-h not = re-hecho-h or re-th not = re-hecho-th
             or ih-vecino(ih-i) not = re-hecho-suave
@@ -1031,12 +1061,7 @@ remuestrear.
             compute re-pesos = re-pesos * re-h / re-th
         end-if
     end-if
-    compute re-peso = 281474976710656 / re-pesos
-    if re-h >= re-th or img-fino > 0
-        perform reducir-filas
-    else
-        perform ampliar-filas
-    end-if.
+    compute re-peso = 281474976710656 / re-pesos.
 
 preparar-eje.
     if img-fino > 0
@@ -1396,7 +1421,9 @@ copiar-imagen.
         compute octeto-px = (fila * ancho-px + caja-x0) * 3 + 1
         compute mu-p1 = ih-ini(ih-i 1)
             + ((fila - img-y0) * img-tw + caja-x0 - img-x0) * 3
-        move tx-texto(mu-p1:tirada) to lienzo-texto(octeto-px:tirada)
+        if fila-mia(fila + 1) = 1
+            move tx-texto(mu-p1:tirada) to lienzo-texto(octeto-px:tirada)
+        end-if
         if capa-n > 0
             compute tapa-px = fila * ancho-px + caja-x0 + 1
             compute num-doble = caja-x1 - caja-x0

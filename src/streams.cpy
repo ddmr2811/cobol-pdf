@@ -5,6 +5,7 @@ cargar-stream.
     move spaces to filtro-imagen
     move 1 to datos-ini
     move 0 to datos-fin
+    move 0 to stream-lejano ima-gigante
     move stream-dic to dic-pos
     if stream-dic = linea-dic
         move linea-ini to datos-ini
@@ -52,6 +53,19 @@ cargar-stream.
     move lugar to datos-ini
     perform fijar-final-stream
     perform leer-filtros
+    if gi-pide = 1
+        perform mirar-gigante
+        if ima-gigante = 1
+            move stream-dic to dic-pos
+            exit paragraph
+        end-if
+    end-if
+    if stream-lejano = 1
+        move "stream demasiado grande" to fallo-detalle
+        perform fallo-no-admitido
+        move 0 to datos-fin
+        exit paragraph
+    end-if
     if cifrado = 1 and stream-dic <= doc-largo
         perform descifrar-stream
     end-if
@@ -64,6 +78,18 @@ cargar-stream.
 *> Si /Length no lleva a endstream, se busca la palabra.
 fijar-final-stream.
     compute datos-fin = datos-ini + stream-largo - 1
+    if hueco-largo > 0 and datos-ini <= hueco-ini and datos-fin > hueco-ini
+        move datos-fin to en-fichero
+        perform situar-en-doc
+        if en-doc > 0 and en-doc <= doc-largo
+            move en-doc to lugar
+            perform saltar-blancos
+            if doc(lugar:9) = "endstream"
+                move 1 to stream-lejano
+                exit paragraph
+            end-if
+        end-if
+    end-if
     if datos-fin < doc-largo
         compute lugar = datos-fin + 1
         perform saltar-blancos
@@ -388,8 +414,18 @@ buscar-logico.
 *> De un stream danado se aprovecha lo que se haya podido leer.
 descomprimir.
     perform preparar-salida
-    call "inflar" using zona datos-ini datos-fin salida-ini salida-max
-        zona-fin estado
+    if pl-permitido = 1 and datos-fin - datos-ini > pl-minimo
+        perform descomprimir-a-la-vez
+        if pl-hecho = 1
+            move 1 to pl-usado
+            perform cerrar-salida
+            exit paragraph
+        end-if
+    end-if
+    move 0 to modo-inflar
+    call "inflar" using zona zona datos-ini datos-fin salida-ini salida-max
+        zona-fin estado modo-inflar salida-max cero-largo
+        pl-corte-inflar
     compute salida-pos = zona-fin + 1
     evaluate estado
         when 0
@@ -605,74 +641,353 @@ deshacer-predictor.
     end-if.
 
 *> Se deshace sobre el mismo sitio: la salida es mas corta que la entrada.
-*> pos-izq, pos-arr y pos-esq apuntan a los tres vecinos ya calculados.
 deshacer-png.
     move datos-ini to leido escrito
-    move 1 to linea-primera
+    move 0 to fa-fila
+    compute paeth-lento = datos-fin - datos-ini
+    if paeth-lento > 100000
+        move 0 to paeth-lento
+    end-if
     perform until leido > datos-fin
         move doc-byte(leido) to linea-filtro
         add 1 to leido
-        move escrito to pos-izq pos-arr pos-esq
-        subtract punto-octetos from pos-izq
-        subtract linea-octetos from pos-arr
-        subtract linea-octetos from pos-esq
-        subtract punto-octetos from pos-esq
-        if linea-primera = 1
-            evaluate linea-filtro
-                when 2 move 0 to linea-filtro
-                when 4 move 1 to linea-filtro
-            end-evaluate
+        move leido to fe-pos
+        move escrito to fs-pos
+        move linea-octetos to fila-largo
+        if leido + fila-largo - 1 > datos-fin
+            compute fila-largo = datos-fin - leido + 1
         end-if
-        perform varying indice from 1 by 1
-                until indice > linea-octetos or leido > datos-fin
-            move 0 to suma-byte
-            add doc-byte(leido) to suma-byte
-            if linea-filtro not = 0
-                perform sumar-vecinos
-            end-if
-            move suma-octeto to doc-byte(escrito)
-            add 1 to leido
-            add 1 to escrito
-            add 1 to pos-izq
-            add 1 to pos-arr
-            add 1 to pos-esq
-        end-perform
-        move 0 to linea-primera
+        perform deshacer-fila-png
+        move escrito to fa-fila
+        add fila-largo to leido
+        add fila-largo to escrito
     end-perform
     compute datos-fin = escrito - 1
     move datos-fin to zona-fin lim.
 
-*> La suma se recorta a un byte al guardar solo suma-octeto.
-sumar-vecinos.
-    evaluate true
-        when linea-filtro = 2
-            add doc-byte(pos-arr) to suma-byte
-        when linea-filtro = 1
-            if indice > punto-octetos
-                add doc-byte(pos-izq) to suma-byte
+*> Deshace fila-largo octetos con linea-filtro, de fe-pos a fs-pos, que puede ser
+*> el mismo sitio. fa-fila es la fila anterior, o 0 si no la hay. Los primeros
+*> punto-octetos no tienen vecino a la izquierda.
+deshacer-fila-png.
+    if linea-filtro > 4
+        move 0 to linea-filtro
+    end-if
+    if fa-fila = 0
+        evaluate linea-filtro
+            when 2 move 0 to linea-filtro
+            when 3 move 5 to linea-filtro
+            when 4 move 1 to linea-filtro
+        end-evaluate
+    end-if
+    move fs-pos to fi-pos
+    move fa-fila to fa-pos fq-pos
+    move punto-octetos to fila-cabeza
+    if fila-cabeza > fila-largo
+        move fila-largo to fila-cabeza
+    end-if
+    if linea-filtro = 0
+        move 0 to fila-cabeza
+        if fe-pos = fs-pos
+            exit paragraph
+        end-if
+    end-if
+    perform fila-cabeza times
+        move 0 to suma-byte
+        add doc-byte(fe-pos) to suma-byte
+        evaluate linea-filtro
+            when 2
+            when 4
+                add doc-byte(fa-pos) to suma-byte
+            when 3
+                add mitad-de(doc-byte(fa-pos) + 1) to suma-byte
+        end-evaluate
+        move suma-octeto to doc-byte(fs-pos)
+        add 1 to fe-pos
+        add 1 to fs-pos
+        add 1 to fa-pos
+    end-perform
+    compute grupos-de-ocho = (fila-largo - fila-cabeza) / 8
+    compute sueltos = fila-largo - fila-cabeza - grupos-de-ocho * 8
+    evaluate linea-filtro
+        when 0 perform copiar-fila
+        when 1 perform sumar-izquierda
+        when 2 perform sumar-arriba
+        when 3 perform sumar-media
+        when 5 perform sumar-media-primera
+        when 4
+            if paeth-lento > 0
+                compute sueltos = fila-largo - fila-cabeza
+                perform sumar-paeth sueltos times
+            else
+                if paeth-hecha = 0
+                    perform preparar-paeth
+                end-if
+                perform sumar-mas-parecido
             end-if
-        when linea-filtro = 4
-            perform sumar-paeth
-        when linea-filtro = 3
-            move 0 to vecino-izq
-            if indice > punto-octetos
-                add doc-byte(pos-izq) to vecino-izq
-            end-if
-            if linea-primera = 0
-                add doc-byte(pos-arr) to vecino-izq
-            end-if
-            add mitad-de(vecino-izq + 1) to suma-byte
     end-evaluate.
 
+copiar-fila.
+    perform grupos-de-ocho times
+        set address of fe-ocho to address of doc-byte(fe-pos)
+        set address of fs-ocho to address of doc-byte(fs-pos)
+        move fe-ocho to fs-ocho
+        add 8 to fe-pos
+        add 8 to fs-pos
+    end-perform
+    perform sueltos times
+        move doc(fe-pos:1) to doc(fs-pos:1)
+        add 1 to fe-pos
+        add 1 to fs-pos
+    end-perform.
+
+sumar-media-primera.
+    compute sueltos = fila-largo - fila-cabeza
+    perform sueltos times
+        move 0 to suma-byte
+        add doc-byte(fe-pos) to suma-byte
+        add mitad-de(doc-byte(fi-pos) + 1) to suma-byte
+        move suma-octeto to doc-byte(fs-pos)
+        add 1 to fe-pos
+        add 1 to fs-pos
+        add 1 to fi-pos
+    end-perform.
+
+sumar-izquierda.
+    perform grupos-de-ocho times
+        set address of fe-ocho to address of doc-byte(fe-pos)
+        set address of fs-ocho to address of doc-byte(fs-pos)
+        set address of fi-ocho to address of doc-byte(fi-pos)
+        set suma-p to address of en-nada(fe-oct(1) + fi-oct(1) + 1)
+        move suma-p-texto to fs-car(1)
+        set suma-p to address of en-nada(fe-oct(2) + fi-oct(2) + 1)
+        move suma-p-texto to fs-car(2)
+        set suma-p to address of en-nada(fe-oct(3) + fi-oct(3) + 1)
+        move suma-p-texto to fs-car(3)
+        set suma-p to address of en-nada(fe-oct(4) + fi-oct(4) + 1)
+        move suma-p-texto to fs-car(4)
+        set suma-p to address of en-nada(fe-oct(5) + fi-oct(5) + 1)
+        move suma-p-texto to fs-car(5)
+        set suma-p to address of en-nada(fe-oct(6) + fi-oct(6) + 1)
+        move suma-p-texto to fs-car(6)
+        set suma-p to address of en-nada(fe-oct(7) + fi-oct(7) + 1)
+        move suma-p-texto to fs-car(7)
+        set suma-p to address of en-nada(fe-oct(8) + fi-oct(8) + 1)
+        move suma-p-texto to fs-car(8)
+        add 8 to fe-pos
+        add 8 to fs-pos
+        add 8 to fi-pos
+    end-perform
+    perform sueltos times
+        set address of fe-ocho to address of doc-byte(fe-pos)
+        set address of fs-ocho to address of doc-byte(fs-pos)
+        set address of fi-ocho to address of doc-byte(fi-pos)
+        set suma-p to address of en-nada(fe-oct(1) + fi-oct(1) + 1)
+        move suma-p-texto to fs-car(1)
+        add 1 to fe-pos
+        add 1 to fs-pos
+        add 1 to fi-pos
+    end-perform.
+
+sumar-arriba.
+    perform grupos-de-ocho times
+        set address of fe-ocho to address of doc-byte(fe-pos)
+        set address of fs-ocho to address of doc-byte(fs-pos)
+        set address of fa-ocho to address of doc-byte(fa-pos)
+        set suma-p to address of en-nada(fe-oct(1) + fa-oct(1) + 1)
+        move suma-p-texto to fs-car(1)
+        set suma-p to address of en-nada(fe-oct(2) + fa-oct(2) + 1)
+        move suma-p-texto to fs-car(2)
+        set suma-p to address of en-nada(fe-oct(3) + fa-oct(3) + 1)
+        move suma-p-texto to fs-car(3)
+        set suma-p to address of en-nada(fe-oct(4) + fa-oct(4) + 1)
+        move suma-p-texto to fs-car(4)
+        set suma-p to address of en-nada(fe-oct(5) + fa-oct(5) + 1)
+        move suma-p-texto to fs-car(5)
+        set suma-p to address of en-nada(fe-oct(6) + fa-oct(6) + 1)
+        move suma-p-texto to fs-car(6)
+        set suma-p to address of en-nada(fe-oct(7) + fa-oct(7) + 1)
+        move suma-p-texto to fs-car(7)
+        set suma-p to address of en-nada(fe-oct(8) + fa-oct(8) + 1)
+        move suma-p-texto to fs-car(8)
+        add 8 to fe-pos
+        add 8 to fs-pos
+        add 8 to fa-pos
+    end-perform
+    perform sueltos times
+        set address of fe-ocho to address of doc-byte(fe-pos)
+        set address of fs-ocho to address of doc-byte(fs-pos)
+        set address of fa-ocho to address of doc-byte(fa-pos)
+        set suma-p to address of en-nada(fe-oct(1) + fa-oct(1) + 1)
+        move suma-p-texto to fs-car(1)
+        add 1 to fe-pos
+        add 1 to fs-pos
+        add 1 to fa-pos
+    end-perform.
+
+sumar-media.
+    perform grupos-de-ocho times
+        set address of fe-ocho to address of doc-byte(fe-pos)
+        set address of fs-ocho to address of doc-byte(fs-pos)
+        set address of fi-ocho to address of doc-byte(fi-pos)
+        set address of fa-ocho to address of doc-byte(fa-pos)
+        set suma-p to address of
+            en-nada(fe-oct(1) + (fi-oct(1) + fa-oct(1)) / 2 + 1)
+        move suma-p-texto to fs-car(1)
+        set suma-p to address of
+            en-nada(fe-oct(2) + (fi-oct(2) + fa-oct(2)) / 2 + 1)
+        move suma-p-texto to fs-car(2)
+        set suma-p to address of
+            en-nada(fe-oct(3) + (fi-oct(3) + fa-oct(3)) / 2 + 1)
+        move suma-p-texto to fs-car(3)
+        set suma-p to address of
+            en-nada(fe-oct(4) + (fi-oct(4) + fa-oct(4)) / 2 + 1)
+        move suma-p-texto to fs-car(4)
+        set suma-p to address of
+            en-nada(fe-oct(5) + (fi-oct(5) + fa-oct(5)) / 2 + 1)
+        move suma-p-texto to fs-car(5)
+        set suma-p to address of
+            en-nada(fe-oct(6) + (fi-oct(6) + fa-oct(6)) / 2 + 1)
+        move suma-p-texto to fs-car(6)
+        set suma-p to address of
+            en-nada(fe-oct(7) + (fi-oct(7) + fa-oct(7)) / 2 + 1)
+        move suma-p-texto to fs-car(7)
+        set suma-p to address of
+            en-nada(fe-oct(8) + (fi-oct(8) + fa-oct(8)) / 2 + 1)
+        move suma-p-texto to fs-car(8)
+        add 8 to fe-pos
+        add 8 to fs-pos
+        add 8 to fi-pos
+        add 8 to fa-pos
+    end-perform
+    perform sueltos times
+        set address of fe-ocho to address of doc-byte(fe-pos)
+        set address of fs-ocho to address of doc-byte(fs-pos)
+        set address of fi-ocho to address of doc-byte(fi-pos)
+        set address of fa-ocho to address of doc-byte(fa-pos)
+        set suma-p to address of
+            en-nada(fe-oct(1) + (fi-oct(1) + fa-oct(1)) / 2 + 1)
+        move suma-p-texto to fs-car(1)
+        add 1 to fe-pos
+        add 1 to fs-pos
+        add 1 to fi-pos
+        add 1 to fa-pos
+    end-perform.
+
+*> La tabla paeth ya sabe cual de los tres vecinos es, sin preguntar nada.
+sumar-mas-parecido.
+    perform grupos-de-ocho times
+        set address of fe-ocho to address of doc-byte(fe-pos)
+        set address of fs-ocho to address of doc-byte(fs-pos)
+        set address of fi-ocho to address of doc-byte(fi-pos)
+        set address of fa-ocho to address of doc-byte(fa-pos)
+        set address of fq-ocho to address of doc-byte(fq-pos)
+        set ahi-p to address of en-nada((fi-oct(1) - fq-oct(1)) * 512
+            + fa-oct(1) - fq-oct(1) + 130817)
+        set suma-p to address of en-nada(fe-oct(1) + fq-oct(1) + paeth(ahi) + 1)
+        move suma-p-texto to fs-car(1)
+        set ahi-p to address of en-nada((fi-oct(2) - fq-oct(2)) * 512
+            + fa-oct(2) - fq-oct(2) + 130817)
+        set suma-p to address of en-nada(fe-oct(2) + fq-oct(2) + paeth(ahi) + 1)
+        move suma-p-texto to fs-car(2)
+        set ahi-p to address of en-nada((fi-oct(3) - fq-oct(3)) * 512
+            + fa-oct(3) - fq-oct(3) + 130817)
+        set suma-p to address of en-nada(fe-oct(3) + fq-oct(3) + paeth(ahi) + 1)
+        move suma-p-texto to fs-car(3)
+        set ahi-p to address of en-nada((fi-oct(4) - fq-oct(4)) * 512
+            + fa-oct(4) - fq-oct(4) + 130817)
+        set suma-p to address of en-nada(fe-oct(4) + fq-oct(4) + paeth(ahi) + 1)
+        move suma-p-texto to fs-car(4)
+        set ahi-p to address of en-nada((fi-oct(5) - fq-oct(5)) * 512
+            + fa-oct(5) - fq-oct(5) + 130817)
+        set suma-p to address of en-nada(fe-oct(5) + fq-oct(5) + paeth(ahi) + 1)
+        move suma-p-texto to fs-car(5)
+        set ahi-p to address of en-nada((fi-oct(6) - fq-oct(6)) * 512
+            + fa-oct(6) - fq-oct(6) + 130817)
+        set suma-p to address of en-nada(fe-oct(6) + fq-oct(6) + paeth(ahi) + 1)
+        move suma-p-texto to fs-car(6)
+        set ahi-p to address of en-nada((fi-oct(7) - fq-oct(7)) * 512
+            + fa-oct(7) - fq-oct(7) + 130817)
+        set suma-p to address of en-nada(fe-oct(7) + fq-oct(7) + paeth(ahi) + 1)
+        move suma-p-texto to fs-car(7)
+        set ahi-p to address of en-nada((fi-oct(8) - fq-oct(8)) * 512
+            + fa-oct(8) - fq-oct(8) + 130817)
+        set suma-p to address of en-nada(fe-oct(8) + fq-oct(8) + paeth(ahi) + 1)
+        move suma-p-texto to fs-car(8)
+        add 8 to fe-pos
+        add 8 to fs-pos
+        add 8 to fi-pos
+        add 8 to fa-pos
+        add 8 to fq-pos
+    end-perform
+    perform sueltos times
+        set address of fe-ocho to address of doc-byte(fe-pos)
+        set address of fs-ocho to address of doc-byte(fs-pos)
+        set address of fi-ocho to address of doc-byte(fi-pos)
+        set address of fa-ocho to address of doc-byte(fa-pos)
+        set address of fq-ocho to address of doc-byte(fq-pos)
+        set ahi-p to address of en-nada((fi-oct(1) - fq-oct(1)) * 512
+            + fa-oct(1) - fq-oct(1) + 130817)
+        set suma-p to address of en-nada(fe-oct(1) + fq-oct(1) + paeth(ahi) + 1)
+        move suma-p-texto to fs-car(1)
+        add 1 to fe-pos
+        add 1 to fs-pos
+        add 1 to fi-pos
+        add 1 to fa-pos
+        add 1 to fq-pos
+    end-perform.
+
+*> Con x = izquierda - esquina e y = arriba - esquina, la fila x y columna y
+*> de paeth dice cuanto sumar a la esquina: x, y o nada. Si x no es negativa,
+*> es y hasta -2x, nada hasta -x/2, x hasta x, y otra vez y. Si lo es, igual
+*> con el signo de y cambiado.
+preparar-paeth.
+    move 1 to paeth-hecha
+    perform varying tab-i from 1 by 1 until tab-i > 512
+        compute suma-byte = tab-i
+        move suma-texto to paeth-rampa(tab-i:1)
+    end-perform
+    perform varying tab-i from -255 by 1 until tab-i > 255
+        compute tab-j = (tab-i + 255) * 512 + 1
+        move paeth-rampa to paeth-texto(tab-j:512)
+        add 255 to tab-j
+        move function abs(tab-i) to paeth-x
+        compute paeth-mitad = paeth-x / 2
+        if tab-i >= 0
+            compute paeth-de = tab-j - 2 * paeth-x + 1
+            compute paeth-a = tab-j + paeth-x
+        else
+            compute paeth-de = tab-j - paeth-x
+            compute paeth-a = tab-j + 2 * paeth-x - 1
+        end-if
+        if paeth-de < tab-j - 255
+            compute paeth-de = tab-j - 255
+        end-if
+        if paeth-a > tab-j + 255
+            compute paeth-a = tab-j + 255
+        end-if
+        if paeth-a >= paeth-de
+            move low-values to paeth-texto(paeth-de:paeth-a - paeth-de + 1)
+        end-if
+        if tab-i >= 0
+            compute paeth-de = tab-j - paeth-mitad
+            compute paeth-a = tab-j + paeth-x
+        else
+            compute paeth-de = tab-j - paeth-x
+            compute paeth-a = tab-j + paeth-mitad
+        end-if
+        compute suma-byte = tab-i + 256
+        perform varying tab-suma from paeth-de by 1 until tab-suma > paeth-a
+            move suma-texto to paeth-car(tab-suma)
+        end-perform
+    end-perform.
+
+*> Lo mismo octeto a octeto, para datos cortos.
 sumar-paeth.
-    if indice <= punto-octetos
-        add doc-byte(pos-arr) to suma-byte
-        exit paragraph
-    end-if
-    move 0 to vecino-izq vecino-arr vecino-esq
-    add doc-byte(pos-izq) to vecino-izq
-    add doc-byte(pos-arr) to vecino-arr
-    add doc-byte(pos-esq) to vecino-esq
+    move 0 to suma-byte vecino-izq vecino-arr vecino-esq
+    add doc-byte(fe-pos) to suma-byte
+    add doc-byte(fi-pos) to vecino-izq
+    add doc-byte(fa-pos) to vecino-arr
+    add doc-byte(fq-pos) to vecino-esq
     move vecino-arr to dist-izq
     subtract vecino-esq from dist-izq
     move vecino-izq to dist-arr
@@ -701,7 +1016,13 @@ sumar-paeth.
             add vecino-arr to suma-byte
         when other
             add vecino-esq to suma-byte
-    end-evaluate.
+    end-evaluate
+    move suma-octeto to doc-byte(fs-pos)
+    add 1 to fe-pos
+    add 1 to fs-pos
+    add 1 to fi-pos
+    add 1 to fa-pos
+    add 1 to fq-pos.
 
 *> Dos octetos por componente, el alto primero.
 deshacer-tiff-doble.

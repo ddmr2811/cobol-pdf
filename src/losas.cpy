@@ -3,7 +3,8 @@
 *> con su capa abierta, o 0 si hay que dibujarlo.
 mirar-losa.
     move 0 to losa-i
-    if lla-capa(llamada-n) = 0 or ancho-px < losa-lado or alto-px < losa-lado
+    if lla-capa(llamada-n) = 0 or ancho-px < losa-menor
+            or alto-px < losa-menor
             or llamada-n > 20 or capa-n > 34 or eg-grande = 1
         exit paragraph
     end-if
@@ -25,10 +26,20 @@ mirar-losa.
     compute los-largo = function max(
         function sqrt(los-ux * los-ux + los-uy * los-uy)
         function sqrt(los-vx * los-vx + los-vy * los-vy))
-    if los-largo > 65000000000
+    move los-largo to los-pide
+    if filas-fondo = 0 or fino = 1
+        compute los-pide = los-largo * 128 / 65
+    end-if
+    move losa-menor to losa-lado
+    perform until losa-lado * 1000000000 >= los-pide
+            or losa-lado >= losa-mayor
+        add losa-lado to losa-lado
+    end-perform
+    if losa-lado * 1000000000 < los-pide or losa-lado > ancho-px
+            or losa-lado > alto-px
         exit paragraph
     end-if
-    if ped-cuenta(ped-i) < losa-pedidos
+    if ped-cuenta(ped-i) < losa-desde
         add 1 to ped-cuenta(ped-i)
         exit paragraph
     end-if
@@ -40,12 +51,14 @@ mirar-losa.
     move eg(441:56) to losa-estado(357:56)
     perform varying losa-i from 1 by 1 until losa-i > losas-n
         if losa-dic(losa-i) = stream-dic and losa-lista(losa-i) = 1
+                and losa-tam(losa-i) >= losa-lado
                 and losa-clave(losa-i) = losa-estado
             exit paragraph
         end-if
     end-perform
     move 0 to losa-i
-    if losas-n < max-losas
+    if losas-n < max-losas and losa-libre + losa-lado * losa-lado * 4 / 3
+            < 20971500
         perform hacer-losa
     end-if.
 
@@ -73,7 +86,7 @@ buscar-pedido.
         compute ped-h(ped-i) = lista-num(4) - lista-num(2)
     end-if.
 
-*> Dibuja el formulario derecho en una capa de 128 x 128. Dentro puede haber
+*> Dibuja el formulario derecho en una esquina de la capa. Dentro puede haber
 *> otros que tambien hagan su losa.
 hacer-losa.
     if losa-puntero = null
@@ -82,6 +95,9 @@ hacer-losa.
     end-if
     add 1 to losas-n
     move losas-n to losa-i
+    move losa-lado to losa-tam(losa-i)
+    move losa-libre to losa-base(losa-i)
+    compute losa-libre = losa-libre + losa-lado * losa-lado * 4 / 3 + 1
     move stream-dic to losa-dic(losa-i)
     move losa-estado to losa-clave(losa-i)
     move 0 to losa-lista(losa-i)
@@ -120,7 +136,8 @@ hacer-losa.
     compute los-det = los-ux * los-vy - los-uy * los-vx.
 
 guardar-losa.
-    compute losa-ini = (losa-i - 1) * losa-puntos
+    move losa-tam(losa-i) to losa-lado
+    move losa-base(losa-i) to losa-ini
     move losa-ini to losa-a
     perform varying losa-y from 0 by 1 until losa-y >= losa-lado
         compute tapa-px = losa-y * ancho-px + 1
@@ -161,8 +178,8 @@ guardar-losa.
 *> Cuatro puntos por pixel, de la reduccion que tiene entre dos y cuatro
 *> veces los pixeles que ocupa el grupo.
 pegar-losa.
-    compute losa-ini = (losa-i - 1) * losa-puntos
-    move losa-lado to losa-m
+    move losa-base(losa-i) to losa-ini
+    move losa-tam(losa-i) to losa-m
     perform until losa-m = 1 or losa-m * 1000000000 < los-largo * 4
         compute losa-ini = losa-ini + losa-m * losa-m
         divide 2 into losa-m

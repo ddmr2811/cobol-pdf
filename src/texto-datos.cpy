@@ -88,7 +88,38 @@ copy "nombres.cpy".
     05 hecha                occurs 60000.
        10 hecha-ini         binary-long.
        10 hecha-fin         binary-long.
+       10 hecha-x0          binary-long.
+       10 hecha-x1          binary-long.
+       10 hecha-y0          binary-long.
+       10 hecha-y1          binary-long.
+*>        0 sin mirar, 1 con caja de tinta, 2 sin tinta
+       10 hecha-caja        binary-long.
+       10 caja-izq          binary-long.
+       10 caja-der          binary-long.
+       10 caja-aba          binary-long.
+       10 caja-arr          binary-long.
 01  letra                   binary-long.
+*> De que subfila a cual llega una letra.
+01  letra-fuera             binary-long.
+01  alto-a                  binary-double.
+01  alto-a-p redefines alto-a usage pointer.
+01  alto-b                  binary-double.
+01  alto-b-p redefines alto-b usage pointer.
+01  alto-c                  binary-double.
+01  alto-c-p redefines alto-c usage pointer.
+01  alto-d                  binary-double.
+01  alto-d-p redefines alto-d usage pointer.
+01  alto-t                  binary-double.
+01  alto-ini-64             binary-double.
+01  alto-ini-p redefines alto-ini-64 usage pointer.
+01  redefines alto-ini-64.
+    05 filler               binary-long.
+    05 alto-ini             binary-long.
+01  alto-fin-64             binary-double.
+01  alto-fin-p redefines alto-fin-64 usage pointer.
+01  redefines alto-fin-64.
+    05 filler               binary-long.
+    05 alto-fin             binary-long.
 
 *> Nombres por codigo de la fuente que se esta cargando
 01  nombres-codigo.
@@ -163,7 +194,8 @@ copy "nombres.cpy".
     05 pic x(60) value "002630026800269002730000000000000000000000000000000000000000".
 01  redefines orden-mac-texto.
     05 orden-mac            pic 9(5) occurs 160.
-*> Pares letra-Unicode de Calibri, que tiene un orden propio.
+*> Pares letra-Unicode de Calibri, que tiene un orden propio. Es la tabla de
+*> pdf.js (Apache 2.0): ver NOTICE.md.
 01  orden-calibri-texto.
     05 pic x(60) value "000010003200004000650000500192000060019300009001960001700066".
     05 pic x(60) value "000180006700021002680002400068000280006900029002000003000201".
@@ -244,6 +276,7 @@ copy "nombres.cpy".
        10 tt-nivel          binary-long.
        10 tt-m              binary-double occurs 6.
 01  tt-n                    binary-long.
+01  tt-pasos                binary-long.
 01  tt-actual.
     05 tta-gid              binary-long.
     05 tta-nivel            binary-long.
@@ -486,6 +519,10 @@ copy "nombres.cpy".
     05 nof-parte            binary-long unsigned occurs 4.
 01  nof-suma                binary-double.
 01  nof-i                   binary-long.
+01  nof-ultimo              pic x(128) value low-values.
+01  nof-ultimo-rec          binary-double value 0.
+01  nof-ultimo-padre        binary-double value 0.
+01  nof-ultima              binary-long value 0.
 01  nombres-de-fuente.
     05 un-nombre-de-fuente  occurs 251.
        10 nof-fuente        binary-long value 0.
@@ -494,6 +531,11 @@ copy "nombres.cpy".
        10 nof-nombre        pic x(128).
 01  directorio-fuentes      pic x(1000) value ruta-fuentes.
 01  sustituta-nombre        pic x(40).
+01  sustituta-estilo        pic x(12).
+01  sustituta-urw           pic x(40).
+01  cmap-destino            binary-long.
+*> Letras de la codificacion que no trae la fuente prestada.
+01  letras-sin-glifo        binary-long.
 01  sustitutas.
     05 sustituta-n          binary-long value 0.
     05 una-sustituta        occurs 20.

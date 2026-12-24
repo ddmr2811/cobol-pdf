@@ -52,10 +52,10 @@ reservar-fuentes.
     call "calloc" using by value punto uno-largo returning puntero
     set address of contornos to puntero
     perform varying tab-i from 1 by 1 until tab-i > 256
-        compute tab-suma = tab-i - 1
         perform varying tab-j from 1 by 1 until tab-j > 8
-            divide tab-suma by 2 giving tab-suma
-                remainder bandera-bit(tab-i tab-j)
+            set ahi-p to address of en-nada(
+                ((tab-i - 1) / pot-dos(tab-j) b-and 1) + 1)
+            move ahi to bandera-bit(tab-i tab-j)
         end-perform
     end-perform.
 
@@ -351,15 +351,18 @@ buscar-nombre-uni.
     move 1 to nu-bajo
     move nu-total to nu-alto
     perform until nu-bajo > nu-alto
-        compute nu-indice = (nu-bajo + nu-alto) / 2
+        set ahi-p to address of en-nada((nu-bajo + nu-alto) / 2 + 1)
+        move ahi to nu-indice
         evaluate true
             when nu-nombre(nu-indice) = nombre
                 move nu-codigo(nu-indice) to unicode
                 exit perform
             when nu-nombre(nu-indice) < nombre
-                compute nu-bajo = nu-indice + 1
+                move nu-indice to nu-bajo
+                add 1 to nu-bajo
             when other
-                compute nu-alto = nu-indice - 1
+                move nu-indice to nu-alto
+                subtract 1 from nu-alto
         end-evaluate
     end-perform.
 
@@ -404,6 +407,7 @@ asignar-por-nombre.
     end-perform.
 
 asignar-truetype.
+    move 0 to letras-sin-glifo
     perform varying codigo from 0 by 1 until codigo > 255
         move 0 to cmap-resultado
         move nombre-codigo(codigo + 1) to nombre
@@ -423,10 +427,19 @@ asignar-truetype.
             end-if
         end-if
         if cmap-resultado = 0 and fu-sustituta(fu) = 1
-                and nombre = spaces
-            perform probar-simbolo
+            if fu-cmap-uni(fu) = 0
+                perform probar-simbolo-propio
+            else
+                if nombre = spaces
+                    perform probar-simbolo
+                end-if
+            end-if
         end-if
         if cmap-resultado = 0 and fu-sustituta(fu) = 1
+            if nombre not = spaces and (unicode > 160 and unicode not = 173
+                    or unicode > 32 and fu-cmap-uni(fu) = 0)
+                add 1 to letras-sin-glifo
+            end-if
             move fu-cmap-uni(fu) to cmap-sub
             move 32 to cmap-codigo
             perform buscar-en-cmap
@@ -575,6 +588,31 @@ probar-simbolo.
         perform buscar-en-cmap
     end-if.
 
+*> Las fuentes de simbolos prestadas van por el codigo de siempre de Symbol y
+*> de ZapfDingbats, desde 61440, y no por Unicode.
+probar-simbolo-propio.
+    move codigo to cmap-codigo
+    if nombre not = spaces
+        move 0 to cmap-codigo
+        perform varying tab-j from 1 by 1 until tab-j > 256 or unicode = 0
+            if letra-minuscula = "zapfdingbats"
+                move dingbats-de(tab-j) to cmap-destino
+            else
+                move simbolo-de(tab-j) to cmap-destino
+            end-if
+            if cmap-destino = unicode
+                move tab-j to cmap-codigo
+                subtract 1 from cmap-codigo
+                exit perform
+            end-if
+        end-perform
+    end-if
+    if cmap-codigo > 31
+        add 61440 to cmap-codigo
+        move fu-cmap-sim(fu) to cmap-sub
+        perform buscar-en-cmap
+    end-if.
+
 *> ------------------------------------------------------ Fuentes prestadas
 *> El PDF no trae las letras: se toma una fuente libre parecida.
 cargar-sustituta.
@@ -627,23 +665,41 @@ cargar-sustituta.
             into sustituta-ruta
     end-if
     if letra-minuscula = "symbol" or letra-minuscula = "zapfdingbats"
-        string function trim(directorio-fuentes) delimited by size
-            "dejavu/DejaVuSans.ttf" delimited by size into sustituta-ruta
+        if fu-compuesta(fu) = 0
+            move "StandardSymbolsPS" to sustituta-urw
+            if letra-minuscula = "zapfdingbats"
+                move "D050000L" to sustituta-urw
+            end-if
+            perform probar-urw
+        end-if
+        if sustituta-ruta = spaces
+            string function trim(directorio-fuentes) delimited by size
+                "dejavu/DejaVuSans.ttf" delimited by size
+                into sustituta-ruta
+        end-if
     end-if
     if sustituta-ruta = spaces
-        move "Regular" to tok-texto
+        move "Regular" to sustituta-estilo
         evaluate true
             when es-negrita = 1 and es-cursiva = 1
-                move "BoldItalic" to tok-texto
+                move "BoldItalic" to sustituta-estilo
             when es-negrita = 1
-                move "Bold" to tok-texto
+                move "Bold" to sustituta-estilo
             when es-cursiva = 1
-                move "Italic" to tok-texto
+                move "Italic" to sustituta-estilo
         end-evaluate
+        if sustituta-nombre = "LiberationSerif" and fu-compuesta(fu) = 0
+            move spaces to sustituta-urw
+            string "NimbusRoman-" sustituta-estilo delimited by size
+                into sustituta-urw
+            perform probar-urw
+        end-if
+    end-if
+    if sustituta-ruta = spaces
         string function trim(directorio-fuentes) delimited by size
             "liberation/" delimited by size
             sustituta-nombre delimited by space "-" delimited by size
-            tok-texto delimited by space ".ttf" delimited by size
+            sustituta-estilo delimited by space ".ttf" delimited by size
             into sustituta-ruta
     end-if
     perform leer-sustituta
@@ -651,6 +707,25 @@ cargar-sustituta.
         move 1 to fu-sustituta(fu)
         perform abrir-truetype
         perform anchos-de-sustituta
+    end-if.
+
+*> Las fuentes de URW son las que mas se parecen a las basicas de PDF, pero
+*> traen menos letras. Si falta alguna de la codificacion, no valen.
+probar-urw.
+    string function trim(directorio-fuentes) delimited by size
+        "urw/" delimited by size
+        sustituta-urw delimited by space ".ttf" delimited by size
+        into sustituta-ruta
+    perform leer-sustituta
+    if fu-ini(fu) > 0
+        move 1 to fu-sustituta(fu)
+        perform abrir-truetype
+        perform asignar-truetype
+    end-if
+    if fu-ini(fu) = 0 or letras-sin-glifo > 0
+        move spaces to sustituta-ruta
+        move 0 to fu-tipo(fu) fu-cmap-uni(fu)
+            fu-cmap-mac(fu) fu-cmap-sim(fu)
     end-if.
 
 *> Hay chino, japones o coreano si lo dice la coleccion o el Unicode.
@@ -1231,6 +1306,9 @@ leer-anchos-cid.
             perform leer-numero-suelto
             compute ancho-codigo = tok-num / 1000000
             add 1 to ancho-codigo
+            if cid < 0
+                move 0 to cid
+            end-if
             perform varying cid from cid by 1
                     until cid > ancho-hasta or cid > 65535
                 move ancho-codigo to ancho-de(fu cid + 1)
@@ -1241,8 +1319,10 @@ leer-anchos-cid.
                 if hay-numero = 0
                     exit perform
                 end-if
-                compute ancho-de(fu cid + 1) = tok-num / 1000000
-                add 1 to ancho-de(fu cid + 1)
+                if cid >= 0
+                    compute ancho-de(fu cid + 1) = tok-num / 1000000
+                    add 1 to ancho-de(fu cid + 1)
+                end-if
                 add 1 to cid
             end-perform
             if ancho-vuelta > 0
@@ -1538,11 +1618,14 @@ buscar-en-cmap-4.
     move 0 to cmap-bajo
     move cmap-segmentos to cmap-alto
     perform until cmap-bajo >= cmap-alto
-        compute cmap-i = (cmap-bajo + cmap-alto) / 2
-        compute fp = cmap-sub + 14 + cmap-i * 2
+        set ahi-p to address of en-nada((cmap-bajo + cmap-alto) / 2 + 1)
+        move ahi to cmap-i
+        set ahi-p to address of en-nada(cmap-sub + 14 + cmap-i * 2 + 1)
+        move ahi-64 to fp
         perform leer-u16
         if u16 < cmap-codigo
-            compute cmap-bajo = cmap-i + 1
+            move cmap-i to cmap-bajo
+            add 1 to cmap-bajo
         else
             move cmap-i to cmap-alto
         end-if
@@ -1559,7 +1642,9 @@ buscar-en-cmap-4.
     compute fp = cmap-sub + 16 + (cmap-segmentos * 2 + cmap-bajo) * 2
     perform leer-u16
     move u16 to cmap-delta
-    compute fp = cmap-sub + 16 + (cmap-segmentos * 3 + cmap-bajo) * 2
+    set ahi-p to address of
+        en-nada(cmap-sub + 16 + (cmap-segmentos * 3 + cmap-bajo) * 2 + 1)
+    move ahi-64 to fp
     perform leer-u16
     if u16 = 0
         compute cmap-resultado =

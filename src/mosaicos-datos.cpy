@@ -1,7 +1,10 @@
 *> ================================================ Mosaicos muy pequenos
 *> Si la celda de un motivo no llega a un pixel, se pinta su color medio. Cada
-*> media se calcula una vez, dibujando un periodo del motivo en 16 x 16.
-78  medio-lado              value 16.
+*> media se calcula una vez, dibujando un periodo del motivo en 16 x 16. Las que
+*> mas pesan, con un punto por unidad si el paso es entero.
+78  medio-basto             value 16.
+78  medio-hondo             value 12.
+01  medio-lado              binary-long value 16.
 01  pat-n                   binary-long value 0.
 01  pat-tabla.
     05 pat                  occurs 500.
@@ -15,11 +18,15 @@
        10 pat-color         binary-long occurs 3.
        10 pat-alfa          binary-long.
        10 pat-enorme        binary-long.
+       10 pat-e             binary-double.
+       10 pat-f             binary-double.
 01  pat-i                   binary-long value 1.
 01  pat-este                binary-long.
 01  mos-fino                binary-long.
 *> 1 si el motivo esta girado y sus celdas dejarian ver el fondo en las juntas.
 01  mos-juntas              binary-long.
+*> Puntos por pixel de la hoja, cuando se dibuja en ella.
+01  fin-grano               binary-long.
 01  fin-tope                binary-double.
 01  fin-lado                binary-double.
 01  fin-area                binary-double.

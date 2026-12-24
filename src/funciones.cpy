@@ -1085,13 +1085,19 @@ raiz-entera.
         move 0 to raiz
         exit paragraph
     end-if
-    move 1 to raiz
-    move raiz-de to raiz-otra
-    perform until raiz-otra < 4
-        set raiz-otra-p to address of en-nada(raiz-otra / 4 + 1)
+*>  La anterior suele ser parecida: con ella bastan dos o tres vueltas.
+    set raiz-otra-p to address of en-nada(raiz-de / raiz-previa + 1)
+    if raiz-otra < raiz-previa * 4 and raiz-previa < raiz-otra * 4
+        set raiz-p to address of en-nada((raiz-otra + raiz-previa) / 2 + 1)
+    else
+        move 1 to raiz
+        move raiz-de to raiz-otra
+        perform until raiz-otra < 4
+            set raiz-otra-p to address of en-nada(raiz-otra / 4 + 1)
+            set raiz-p to address of en-nada(raiz * 2 + 1)
+        end-perform
         set raiz-p to address of en-nada(raiz * 2 + 1)
-    end-perform
-    set raiz-p to address of en-nada(raiz * 2 + 1)
+    end-if
     perform forever
         set raiz-otra-p to address of
             en-nada((raiz + raiz-de / raiz) / 2 + 1)
@@ -1099,7 +1105,8 @@ raiz-entera.
             exit perform
         end-if
         move raiz-otra to raiz
-    end-perform.
+    end-perform
+    move raiz to raiz-previa.
 
 seno-cal.
     if seno-listo = 0

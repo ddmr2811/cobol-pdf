@@ -81,7 +81,12 @@ ir-a-objeto.
     if ref-num < 1 or ref-num > max-objetos
         exit paragraph
     end-if
-    if obj-pos(ref-num) = 0
+    if obj-pos(ref-num) <= 0
+        if obj-pos(ref-num) < 0
+            move "objeto en la parte del fichero que no se carga"
+                to fallo-detalle
+            perform fallo-no-admitido
+        end-if
         exit paragraph
     end-if
     move obj-pos(ref-num) to lugar
@@ -210,11 +215,13 @@ apuntar-cifrado.
     end-if.
 
 ir-a-seccion.
-    if seccion-desplaz >= doc-largo
+    move seccion-desplaz to en-fichero
+    perform situar-en-doc
+    if en-doc < 1 or en-doc > doc-largo
         move "la tabla xref apunta fuera del fichero" to fallo-detalle
         perform fallo-no-valido
     end-if
-    compute lugar = seccion-desplaz + 1
+    move en-doc to lugar
     perform leer-token.
 
 leer-xref-tabla.
@@ -264,8 +271,12 @@ registrar-objeto.
                 when 0
                     compute obj-visto(xref-num) = - seccion
                 when 1
-                    if xref-desplaz > 0 and xref-desplaz < doc-largo
-                        compute obj-pos(xref-num) = xref-desplaz + 1
+                    if hueco-largo > 0
+                        perform registrar-en-enorme
+                    else
+                        if xref-desplaz > 0 and xref-desplaz < doc-largo
+                            compute obj-pos(xref-num) = xref-desplaz + 1
+                        end-if
                     end-if
                 when 2
                     if xref-desplaz < 1 or xref-desplaz > max-objetos
@@ -281,6 +292,16 @@ registrar-objeto.
         end-if
     end-if
     add 1 to xref-num.
+
+registrar-en-enorme.
+    move xref-desplaz to en-fichero
+    perform situar-en-doc
+    if en-doc = 0
+        move -1 to en-doc
+    end-if
+    if xref-desplaz > 0 and en-doc <= doc-largo
+        move en-doc to obj-pos(xref-num)
+    end-if.
 
 *> Tabla xref guardada como stream. Entra tras leer el numero de objeto.
 leer-xref-stream.
@@ -444,7 +465,7 @@ reconstruir-xref.
     perform varying objeto-num from 1 by 1 until objeto-num > xref-mayor
         initialize objeto(objeto-num)
     end-perform
-    move 0 to xref-mayor trailer-pos raiz-pos
+    move 0 to xref-mayor trailer-pos raiz-pos leido-al-reparar
     move zona-fin to lim
     move 4 to busca
     perform until busca > doc-largo - 8
@@ -454,10 +475,13 @@ reconstruir-xref.
             end-if
         else
             if doc(busca:7) = "trailer"
+                    and leido-al-reparar <= doc-largo
                 compute dic-pos = busca + 7
                 perform apuntar-cifrado
                 move "Root" to clave
                 perform buscar-clave
+                compute leido-al-reparar =
+                    leido-al-reparar + lugar - dic-pos
                 if val-pos not = 0
                     compute trailer-pos = busca + 7
                 end-if
@@ -469,7 +493,9 @@ reconstruir-xref.
         perform buscar-cifrado-suelto
     end-if
     perform preparar-cifrado
+    move 0 to leido-al-reparar
     perform varying objeto-num from 1 by 1 until objeto-num > xref-mayor
+            or leido-al-reparar > zona-fin
         if obj-pos(objeto-num) > 0
             perform mirar-objeto-hallado
         end-if
@@ -477,14 +503,18 @@ reconstruir-xref.
 
 *> Sin trailer, el cifrado se declara en un stream XRef.
 buscar-cifrado-suelto.
+    move 0 to leido-al-reparar
     perform varying objeto-num from 1 by 1
             until objeto-num > xref-mayor or cifra-pos > 0
+            or leido-al-reparar > zona-fin
         if obj-pos(objeto-num) > 0
             move objeto-num to ref-num
             perform ir-a-objeto
             move val-pos to dic-pos
             move "Type" to clave
             perform buscar-clave
+            compute leido-al-reparar =
+                leido-al-reparar + lugar - dic-pos
             if val-pos > 0
                 move val-pos to lugar
                 perform leer-token
@@ -534,6 +564,7 @@ mirar-objeto-hallado.
     move val-pos to dic-pos
     move "Type" to clave
     perform buscar-clave
+    compute leido-al-reparar = leido-al-reparar + lugar - dic-pos
     if val-pos = 0
         exit paragraph
     end-if

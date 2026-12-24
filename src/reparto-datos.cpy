@@ -7,11 +7,15 @@
 01  reparto-hecho           binary-long value 0.
 *> Nanosegundos de dibujo en un solo proceso antes de dividirlo.
 01  reparto-espera          binary-double value 250000000.
-01  reparto-faltan          binary-long value 64.
+01  reparto-faltan          binary-long value 1.
 *> Nucleos que se usan; 0 es preguntar al sistema.
 01  nucleos                 binary-double value 0.
-01  cero-largo              binary-double value 0.
 01  parte-i                 binary-long.
+*> Desde estos pixeles, la hoja esta en memoria compartida y se divide antes
+*> de empezar, sin esperar a ver si tarda.
+01  hoja-minima             binary-double value 4000000.
+78  max-pronto              value 6.
+01  hoja-comun              binary-long value 0.
 01  hijos-tabla.
     05 hijo                 binary-long occurs 64.
 01  compartido-puntero      usage pointer value null.

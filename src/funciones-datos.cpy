@@ -137,6 +137,7 @@
 01  raiz-p redefines raiz                   usage pointer.
 01  raiz-otra               binary-double.
 01  raiz-otra-p redefines raiz-otra         usage pointer.
+01  raiz-previa             binary-double value 1.
 *> 1/(2k+1) y los coeficientes del arco tangente, por 2 ** 30.
 01  serie-ln-valores.
     05 binary-double value 1073741824.

@@ -16,10 +16,20 @@ rellenar-con-patron.
                     perform rasterizar
                 end-if
             else
+                move 0 to tela-hay
                 if mos-juntas = 1
-                    perform tapar-juntas
+                    perform mirar-tela
+                    if tela-hay = 0
+                        perform tapar-juntas
+                    end-if
                 end-if
-                perform rellenar-con-mosaico
+                if tela-hay = 1
+                    perform figura-desde-ruta
+                    perform rasterizar
+                    move 1 to pintura
+                else
+                    perform rellenar-con-mosaico
+                end-if
             end-if
         end-if
     end-if.
@@ -362,6 +372,8 @@ preparar-fila-pintura.
     evaluate true
         when pintura = 3
             perform preparar-fila-imagen
+        when pintura = 4
+            perform preparar-fila-tela
         when deg-tipo = 2
             compute rad-t = (deg-0-real + deg-dx-real * (toca-min - medio)
                 + deg-dy-real * (fila + medio)) * 16711680
@@ -380,6 +392,10 @@ preparar-fila-pintura.
 tomar-color-pixel.
     if pintura = 3
         perform tomar-pixel-imagen
+        exit paragraph
+    end-if
+    if pintura = 4
+        perform tomar-de-tela
         exit paragraph
     end-if
     if celda <= deg-x0 or celda > deg-x1 or fila < deg-y0 or fila >= deg-y1
@@ -1202,7 +1218,9 @@ fila-de-triangulo.
 
 *> Repite la celda del motivo sobre la zona que ocupa la ruta.
 rellenar-con-mosaico.
-    if llamada-n >= 28
+    move patron-pos to stream-dic
+    perform mirar-si-dentro
+    if llamada-n >= 28 or ya-dentro = 1
         exit paragraph
     end-if
     perform entrar-estructura
@@ -1212,7 +1230,7 @@ rellenar-con-mosaico.
         perform encoger-recorte
     end-if
     move 0 to ruta-n
-    move patron-pos to dic-pos stream-dic
+    move patron-pos to dic-pos
     move "Matrix" to clave
     perform leer-matriz
     move base-matriz to eg-matriz
@@ -1263,7 +1281,7 @@ pintar-celdas.
         move val-pos to recursos-pos
     end-if
     perform medir-mosaico
-    perform until mos-cuantos <= 20000
+    perform until mos-cuantos <= 200000
         if mos-ib - mos-ia > mos-jb - mos-ja
             add mos-paso-x to mos-paso-x
         else

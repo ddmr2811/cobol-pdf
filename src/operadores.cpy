@@ -17,6 +17,7 @@ interpretar.
                 subtract 1 from reparto-faltan
                 if reparto-faltan = 0
                     move 64 to reparto-faltan
+                    perform mirar-franjas
                     perform mirar-reparto
                 end-if
             when es-nombre
@@ -43,7 +44,40 @@ interpretar.
             when es-fin
                 exit perform
         end-evaluate
-    end-perform.
+    end-perform
+    if apl-por-franjas = 0 and (apl-activa = 1 or apl-racha > 0)
+        perform soltar-aplazado
+    end-if.
+
+*> Lo que pinta, y volver a antes de que hubiera recorte, suelta el relleno
+*> pendiente.
+mirar-si-soltar.
+    evaluate op-num
+        when op-b
+        when op-bb
+        when op-b-ast
+        when op-bb-ast
+        when op-s
+        when op-ss
+        when op-sh
+        when op-do
+        when op-bi
+        when op-tj
+        when op-ttj
+        when op-comilla
+        when op-comillas
+        when op-et
+        when op-gs
+        when op-d0
+        when op-d1
+            perform soltar-aplazado
+        when op-qq
+            if apl-activa = 0 or eg-n <= apl-nivel
+                perform soltar-aplazado
+            end-if
+        when other
+            continue
+    end-evaluate.
 
 ejecutar-operador.
     move 0 to op-num
@@ -66,6 +100,9 @@ ejecutar-operador.
                 or op-num = op-bb-ast
             perform ruta-cerrar
         end-if
+    end-if
+    if apl-activa = 1 or apl-racha > 0
+        perform mirar-si-soltar
     end-if
     evaluate op-num
         when op-re
@@ -121,7 +158,9 @@ ejecutar-operador.
         when op-bt
             move matriz-identidad to matriz-linea matriz-texto
             move 0 to recorte-texto
+            move 1 to en-texto
         when op-et
+            move 0 to en-texto
             if recorte-texto = 1
                 move 0 to regla-par
                 perform recortar-con-ruta
@@ -348,6 +387,11 @@ acotar-a-la-ruta.
     compute juntos-margen = function sqrt((ctm(1) / 1000000000) ** 2
         + (ctm(2) / 1000000000) ** 2 + (ctm(3) / 1000000000) ** 2
         + (ctm(4) / 1000000000) ** 2) * eg-ancho / 1000000000
+*>  Un trazo de grosor cero mide un pixel.
+    if juntos-margen < 1
+        move 1 to juntos-margen
+    end-if
+    compute juntos-margen = juntos-margen
         * function max(1.5 eg-inglete / 1000000000) + 3
     if juntos-margen > 100000
         move 100000 to juntos-margen
@@ -365,8 +409,12 @@ rellenar-ruta.
     if eg-rell-patron not = 0
         perform rellenar-con-patron
     else
-        perform figura-desde-ruta
-        perform rasterizar
+        perform mirar-aplazado
+        if apl-tapa = 0
+            perform figura-desde-ruta
+            perform apuntar-bordes
+            perform rasterizar
+        end-if
     end-if.
 
 preparar-relleno.
@@ -403,6 +451,7 @@ trazar-ruta.
         end-if
     end-if
     perform figura-de-trazo
+    perform apuntar-bordes
     perform rasterizar
     move 1 to pintura.
 
@@ -793,7 +842,8 @@ juntar-expresion.
 
 *> Entra stream-dic. Usa el estado grafico actual.
 dibujar-formulario.
-    if llamada-n >= 24
+    perform mirar-si-dentro
+    if llamada-n >= 24 or ya-dentro = 1
         move "formularios demasiado anidados" to fallo-detalle
         perform avisar
         exit paragraph
@@ -835,8 +885,17 @@ dibujar-formulario.
         if losa-i > 0
             perform pegar-losa
         else
-            perform abrir-contenido
-            perform interpretar
+            perform mirar-calco
+            if calco-copiado = 1
+                move 0 to calco-copiado
+            else
+                perform abrir-contenido
+                perform interpretar
+                if calco-nivel = llamada-n
+                    move lla-dic(llamada-n) to stream-dic
+                    perform guardar-calco
+                end-if
+            end-if
         end-if
     end-if
     if lla-capa(llamada-n) = 1
@@ -844,9 +903,27 @@ dibujar-formulario.
     end-if
     perform salir-llamada.
 
+*> Lo que se dibuja a si mismo no acaba nunca. Tampoco lo que se multiplica en
+*> cada nivel: tres millones de llamadas ya son varios segundos.
+mirar-si-dentro.
+    move 0 to ya-dentro
+    if llamadas-hechas > 3000000
+        move 1 to ya-dentro
+        exit paragraph
+    end-if
+    perform varying llamada-i from llamada-n by -1 until llamada-i < 1
+        if lla-dic(llamada-i) = stream-dic
+            move 1 to ya-dentro
+            exit perform
+        end-if
+    end-perform.
+
+*> Entra stream-dic, que es lo que se va a dibujar.
 entrar-llamada.
     perform guardar-estado
     add 1 to llamada-n
+    add 1 to llamadas-hechas
+    move stream-dic to lla-dic(llamada-n)
     move recursos-pos to lla-recursos(llamada-n)
     move eg-base to lla-base(llamada-n)
     move eg-n to lla-nivel(llamada-n)

@@ -277,21 +277,53 @@ preparar-lienzo.
     compute alto-px rounded = alto-pt * lado / mayor-pt
     move function max(ancho-px 1) to ancho-px
     move function max(alto-px 1) to alto-px
+    perform pedir-lienzo
+    if tablas-pedidas = 0
+        move 1 to tablas-pedidas
+        perform pedir-tablas
+    end-if.
+
+pedir-lienzo.
     compute total-px = ancho-px * alto-px
     compute total-bytes = total-px * 3
     compute max-mascaras = max-mascara / total-px - 1
-    allocate total-bytes characters returning puntero
-    set address of lienzo to puntero
-    set hoja-puntero to puntero
+    move 0 to hoja-comun
+    if total-px >= hoja-minima
+        perform contar-nucleos
+        if nucleos > 1
+            perform pedir-compartido
+            if compartido-direccion not = 0
+                move 1 to hoja-comun
+            end-if
+        end-if
+    end-if
+    if hoja-comun = 1
+        set address of lienzo to compartido-puntero
+        set hoja-puntero to compartido-puntero
+        move 0 to hoja-bytes
+    else
+        perform pedir-hoja-propia
+    end-if
     perform varying capa-i from 1 by 1 until capa-i > 40
         set capa-color(capa-i) to null
         set capa-propia-c(capa-i) to null
         set capa-forma(capa-i) to null
     end-perform
-    move all x"FF" to lienzo-texto(1:total-bytes)
+    set malla-puntero to null
     move max-mascara to reserva
     call "calloc" using by value reserva uno-largo returning puntero
     set address of mascaras to puntero
+    set mascaras-puntero to puntero.
+
+pedir-hoja-propia.
+    if hoja-puntero = null or total-bytes not = hoja-bytes
+        allocate total-bytes characters returning hoja-puntero
+        move total-bytes to hoja-bytes
+    end-if
+    set address of lienzo to hoja-puntero
+    move all x"FF" to lienzo-texto(1:total-bytes).
+
+pedir-tablas.
     compute punto = function length(ruta)
     call "calloc" using by value punto uno-largo returning puntero
     set address of ruta to puntero
@@ -355,7 +387,10 @@ dibujar-pagina.
     move "Contents" to clave
     perform buscar-valor
     if val-pos not = 0
+        move 1 to pl-permitido
         perform juntar-contenidos
+        move 0 to pl-permitido
+        perform repartir-hoja
         perform mirar-mezclas
         if mezcla-rara = 1
             move 1 to nueva-aislada
@@ -370,6 +405,7 @@ dibujar-pagina.
             perform cerrar-grupo
         end-if
     end-if
+    perform repartir-hoja
     perform dibujar-anotaciones.
 
 *> La pagina se mezcla sobre un fondo transparente, no sobre el papel. Solo

@@ -35,10 +35,11 @@
           15 copia-y        binary-long.
           15 copia-tipo     binary-long.
 01  aristas                 based.
-    05 una-arista           occurs 12000000.
+    05 una-arista           occurs 32000000.
        10 ar-x              binary-long.
-       10 ar-dx             binary-long.
        10 ar-fin            binary-long.
+*>     Avance por subfila, con 16 bits de fraccion mas que ar-x.
+       10 ar-dx-p           usage pointer.
        10 ar-giro           binary-long.
        10 ar-sig            binary-long.
 
@@ -53,7 +54,7 @@
 78  max-lado                value 4096.
 78  max-objetos             value 8000000.
 78  max-ruta                value 7999990.
-78  max-aristas             value 11999990.
+78  max-aristas             value 31999990.
 
 *> Aritmetica rapida. GnuCOBOL 3.1.2 calcula COMPUTE y las sumas de 64 bits
 *> con decimales de precision libre, pero los subindices, con enteros de la
@@ -100,10 +101,21 @@
 01  modo-compartir          binary-char unsigned value 0.
 01  modo-dispositivo        binary-char unsigned value 0.
 01  manejador               pic x(4) comp-x.
+01  fichero-num redefines manejador binary-long.
+*> Lo que falta en doc de un fichero enorme: tras hueco-ini, hueco-largo.
+78  mitad-doc               value 268435456.
+01  hueco-ini               binary-double value 0.
+01  hueco-largo             binary-double value 0.
+01  cola-ini                binary-double.
+01  cantidad-mapa           binary-double.
+01  en-fichero              binary-double.
+01  en-doc                  binary-double.
+01  stream-lejano           binary-long value 0.
 01  desplazamiento          pic x(8) comp-x.
 01  cantidad                pic x(4) comp-x.
 01  indicador               binary-char unsigned.
 01  puntero                 usage pointer.
+01  puntero-num redefines puntero binary-double.
 01  ruta-fichero            pic x(4200).
 01  cabecera                pic x(64).
 01  cabecera-largo          binary-long.
@@ -114,6 +126,7 @@
 01  pos-nula                binary-double.
 01  lugar                   binary-double.
 01  lugar-p redefines lugar usage pointer.
+01  lugar-corto redefines lugar binary-long.
 01  lim                     binary-double.
 01  pos-guardada            binary-double.
 01  tok-ini                 binary-double.
@@ -204,6 +217,8 @@
 01  dic-pos                 binary-double.
 01  val-pos                 binary-double.
 01  trailer-pos             binary-double.
+*> Octetos leidos al reparar: los diccionarios sanos no se solapan.
+01  leido-al-reparar        binary-double.
 copy "cifra-datos.cpy".
 copy "fax-datos.cpy".
 copy "jbig2-datos.cpy".
@@ -368,6 +383,46 @@ copy "jbig2-datos.cpy".
 01  pos-esq                 binary-double.
 01  suma-byte               binary-long.
 01  suma-octeto redefines suma-byte binary-char unsigned.
+01  suma-texto redefines suma-byte pic x.
+01  suma-p-64               binary-double value 0.
+01  suma-p redefines suma-p-64 usage pointer.
+01  suma-p-texto redefines suma-p-64 pic x.
+01  modo-inflar             binary-long.
+01  cero-largo              binary-double value 0.
+*> Filas de los filtros PNG: entrada, salida, izquierda, arriba y esquina.
+01  fa-fila                 binary-long.
+01  fila-largo              binary-long.
+01  fila-cabeza             binary-long.
+01  grupos-de-ocho          binary-long.
+01  sueltos                 binary-long.
+01  fe-pos                  binary-long.
+01  fs-pos                  binary-long.
+01  fi-pos                  binary-long.
+01  fa-pos                  binary-long.
+01  fq-pos                  binary-long.
+01  fe-ocho                 based.
+    05 fe-oct               binary-char unsigned occurs 8.
+01  fs-ocho                 based.
+    05 fs-car               pic x occurs 8.
+01  fi-ocho                 based.
+    05 fi-oct               binary-char unsigned occurs 8.
+01  fa-ocho                 based.
+    05 fa-oct               binary-char unsigned occurs 8.
+01  fq-ocho                 based.
+    05 fq-oct               binary-char unsigned occurs 8.
+01  paeth-hecha             binary-long value 0.
+01  paeth-lento             binary-double.
+01  paeth-rampa             pic x(512).
+01  paeth-tabla.
+    05 paeth                binary-char unsigned occurs 262144.
+01  redefines paeth-tabla.
+    05 paeth-car            pic x occurs 262144.
+01  redefines paeth-tabla.
+    05 paeth-texto          pic x(262144).
+01  paeth-x                 binary-long.
+01  paeth-mitad             binary-long.
+01  paeth-de                binary-long.
+01  paeth-a                 binary-long.
 01  vecino-izq              binary-long.
 01  vecino-arr              binary-long.
 01  vecino-esq              binary-long.
@@ -494,7 +549,12 @@ copy "jbig2-datos.cpy".
 01  sp-dh-p redefines sp-dh usage pointer.
 01  llamadas.
     05 llamada-n            binary-long value 0.
+*>     Cuantas ha habido en la pagina, y si lo que se pide ya esta a medias.
+    05 llamadas-hechas      binary-double value 0.
+    05 llamada-i            binary-long.
+    05 ya-dentro            binary-long.
     05 llamada              occurs 30.
+       10 lla-dic           binary-double.
        10 lla-recursos      binary-double.
        10 lla-base          binary-long.
        10 lla-nivel         binary-long.
@@ -642,18 +702,27 @@ copy "jbig2-datos.cpy".
     05 cubo                 binary-long occurs 32800 value 0.
 *> Caben todas las aristas de una figura: ninguna fila puede desbordarlas.
 01  activas                 based.
-    05 act                  occurs 12000000.
-       10 act-x             binary-long.
-       10 act-dx            binary-long.
+    05 act                  occurs 32000000.
+*>     act-x son los bits altos de act-x-fina, con 16 de fraccion mas.
+       10 act-x-fina        binary-double.
+       10 act-x-p redefines act-x-fina      usage pointer.
+       10 redefines act-x-fina.
+          15 act-x-resto    binary-short unsigned.
+          15 act-x          binary-long.
+          15 filler         pic x(2).
+       10 act-dx            binary-double.
+       10 act-dx-p redefines act-dx         usage pointer.
        10 act-fin           binary-long.
        10 act-giro          binary-long.
 01  act-suelta.
+    05 filler               pic x(2).
     05 suelta-x             binary-long.
-    05 filler               pic x(12).
+    05 filler               pic x(18).
 01  activas-nuevas          based.
-    05 act-nueva            occurs 12000000.
+    05 act-nueva            occurs 32000000.
+       10 filler            pic x(2).
        10 nueva-x           binary-long.
-       10 filler            pic x(12).
+       10 filler            pic x(18).
 *> Con muchisimas aristas a la vez no se ordenan: cada una suma su giro en su
 *> sitio, a 256 por pixel, y se recorre la fila entera.
 78  max-ordenadas           value 40000.
@@ -671,6 +740,12 @@ copy "jbig2-datos.cpy".
 01  hueco                   binary-long.
 01  acumulado.
     05 acum                 binary-long occurs 4200 value 0.
+*> Lo mismo de ocho en ocho, para saltar deprisa lo que no cambia.
+01  redefines acumulado.
+    05 acum-ocho            pic x(32) occurs 525.
+01  ocho-ceros              pic x(32) value low-values.
+01  acum-bloque             binary-long.
+01  acum-bloque-fin         binary-long.
 01  arista-n                binary-long.
 01  arista                  binary-long.
 01  activa-n                binary-long.
@@ -709,6 +784,7 @@ copy "jbig2-datos.cpy".
 01  redefines producto.
     05 producto-bajo        binary-long.
 01  giro-poligono           binary-double.
+01  giro-poligono-p redefines giro-poligono  usage pointer.
 01  giros                   binary-long.
 01  regla-par               binary-long value 0.
 01  tramo-xa                binary-long.
@@ -822,6 +898,46 @@ copy "jbig2-datos.cpy".
        10 pol-x             binary-long.
        10 pol-y             binary-long.
 01  pol-n                   binary-long.
+*> 1 si el poligono quita en vez de poner.
+01  pol-hueco               binary-long value 0.
+*> Rectangulos trazados: sus puntos, las cuatro esquinas y los dos lados.
+01  es-marco                binary-long.
+01  mar-n                   binary-long.
+01  mar-i                   binary-long.
+01  mar-de                  binary-long.
+01  mar-q                   binary-long.
+01  mar-largo-a             binary-double.
+01  mar-largo-b             binary-double.
+01  mar-puntos.
+    05 mar-punto            occurs 12.
+       10 mar-x             binary-long.
+       10 mar-y             binary-long.
+       10 mar-tipo          binary-long.
+01  esq-puntos.
+    05 esq-punto            occurs 4.
+       10 esq-x             binary-long.
+       10 esq-y             binary-long.
+       10 esq-tipo          binary-long.
+01  mar-ax                  binary-double.
+01  mar-ax-p redefines mar-ax  usage pointer.
+01  mar-ay                  binary-double.
+01  mar-ay-p redefines mar-ay  usage pointer.
+01  mar-bx                  binary-double.
+01  mar-bx-p redefines mar-bx  usage pointer.
+01  mar-by                  binary-double.
+01  mar-by-p redefines mar-by  usage pointer.
+01  mar-ex                  binary-double.
+01  mar-ex-p redefines mar-ex  usage pointer.
+01  mar-ey                  binary-double.
+01  mar-ey-p redefines mar-ey  usage pointer.
+01  mar-fx                  binary-double.
+01  mar-fx-p redefines mar-fx  usage pointer.
+01  mar-fy                  binary-double.
+01  mar-fy-p redefines mar-fy  usage pointer.
+01  mar-holgura             binary-double.
+01  mar-holgura-p redefines mar-holgura  usage pointer.
+01  mar-menos               binary-double.
+01  mar-menos-p redefines mar-menos  usage pointer.
 78  max-punta               value 1000000000.
 01  punta-x                 binary-double.
 01  punta-y                 binary-double.

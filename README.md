@@ -15,7 +15,7 @@ python3 pruebas/comparar.py
 
 El guion cambia una línea del compilador, porque en los chips ARM GnuCOBOL 3.2 recorta a 32 bits los números de 64 que están en tablas y el lector dibujaría mal. `compilar.sh` comprueba ese recorte y se para si lo encuentra.
 
-Está probado en Linux x86-64 y en un MacBook Air M5 con macOS 27.2. En el Mac salen idénticas a las de Linux las 70 páginas de prueba (las 68 de conformidad de PDF Arena y dos más) y las 15 sesiones de los PDF monstruo que se abren. Las demás pruebas de este documento son de Linux.
+Está probado en Linux x86-64 y en un MacBook Air M5 con macOS 27.2. En el Mac, con la versión 0.6.0, salen idénticas a las de Linux las 70 páginas de prueba (las 68 de conformidad de PDF Arena y dos más) y las 16 sesiones de los PDF monstruo. Las demás pruebas de este documento son de Linux.
 
 El binario `build/cobolpdf` lee sus fuentes y tablas de `recursos`, en la carpeta donde se compiló. Si se mueve la carpeta, hay que compilar otra vez.
 
@@ -34,18 +34,18 @@ Las tres necesitan PyMuPDF y NumPy en Python.
 Los argumentos son `fichero.pdf LADO_PX PREFIJO PAGINA [PAGINA...]`, como pide `medir/adaptadores/comun.h` de PDF Arena. Crea `build/ejemplo_p1.ppm` (P6) y escribe una línea JSON por paso, en cuanto termina:
 
 ```json
-{"paso":"motor","nombre":"COBOL PDF","version":"0.4.0"}
+{"paso":"motor","nombre":"COBOL PDF","version":"0.6.0"}
 {"paso":"abrir","s":0.003,"paginas":1}
 {"paso":"pagina","n":1,"s":0.03,"pt":[612,792],"px":[773,1000]}
 ```
 
-`s` son segundos de reloj, sin contar la escritura del PPM. Con varias páginas, el fichero se abre una vez y cada página se dibuja en un proceso hijo, una detrás de otra. Si una falla, sale su línea con `"error"` y se sigue con las demás.
+`s` son segundos de reloj, sin contar la escritura del PPM. Con varias páginas, el fichero se abre una vez y las páginas se dibujan una detrás de otra en un proceso hijo. Las sencillas comparten proceso, y tras una complicada se crea otro. Si una falla, sale su línea con `"error"` y se sigue con las demás.
 
-Una página que pasa de 0,25 segundos se reparte entre todos los núcleos, con un proceso para cada uno y filas distintas. El dibujo es el mismo con cualquier número de núcleos. `COBOLPDF_NUCLEOS=4` pone un tope, y con `1` no se reparte.
+Una página que pasa de 0,25 segundos se reparte entre todos los núcleos, con un proceso para cada uno y filas distintas. Las hojas de cuatro millones de píxeles o más se reparten desde el principio, y un contenido muy largo se descomprime y se lee también entre varios. El dibujo es el mismo con cualquier número de núcleos. `COBOLPDF_NUCLEOS=4` pone un tope, y con `1` no se reparte.
 
 ## Resultados con PDF públicos
 
-Medidos el 23 de diciembre de 2026 con la versión 0.3.0 a 700 px de lado, frente a MuPDF. «Parecida» significa que, tras suavizar un píxel, no más del 2 % de los píxeles cambia mucho.
+Medidos el 23 de diciembre de 2026 con la versión 0.3.0 a 700 px de lado, frente a MuPDF. «Parecida» significa que, tras suavizar un píxel, no más del 2 % de los píxeles cambia mucho. Con la 0.6.0 se ha repetido la primera página de los 1.133 PDF de pdf.js, a 800 px y con el criterio de PDF Arena: 1.000 coinciden con MuPDF, frente a 973 de la 0.4.0, y ninguna de las que coincidían ha empeorado.
 
 | Colección | Páginas | Parecidas | Distintas | Sin comparar |
 |---|---|---|---|---|
@@ -59,28 +59,38 @@ Medidos el 23 de diciembre de 2026 con la versión 0.3.0 a 700 px de lado, frent
 
 ## Resultados locales con PDF Arena
 
-**No son oficiales.** Medidos el 24 de diciembre de 2026 con la versión 0.4.0 y los programas de la arena en su commit `7c0612b`, en un Linux x86-64 de 16 núcleos compartido con otros trabajos y con la semilla 90417. La arena mide en un Apple M1 Pro y con sus propias semillas.
+**No son oficiales.** Medidos el 24 de diciembre de 2026 con la versión 0.6.0 y los programas de la arena en su commit `b6d85e4` (las páginas corrientes y `ovillo`, en `3b3c3de`), en un Linux x86-64 de 8 núcleos y 16 hilos compartido con otros trabajos y con la semilla 90417. La arena mide en un Apple M1 Pro y con sus propias semillas.
 
 | Prueba | Resultado |
 |---|---|
-| Páginas corrientes | 200 de 200, también con la semilla 551203 |
-| Conformidad | 68 de 68, también con las semillas 551203 y 7 |
-| Estabilidad | 58 de 58, y 150 de 150 PDF estropeados al azar |
-| Interactividad | 0,54 (desplazarse 12 ms, saltar de página 11 ms, ampliar 39 ms, página gigante 50 s). Con la máquina menos cargada, 0,62 y 27 s |
-| Monstruos | 15 de 16 sesiones terminadas y dadas por buenas antes de 90 s |
+| Páginas corrientes | 224 de 224, también con la semilla 551203 |
+| Conformidad | 68 de 68 |
+| Estabilidad | 74 de 74, y 150 de 150 PDF estropeados al azar |
+| Interactividad | 0,88 con la máquina a media carga (desplazarse 2 ms, saltar de página 5 ms, ampliar de 11 a 14 ms, página gigante 1,5 s) y 0,81 muy cargada |
+| Monstruos | las 16 sesiones terminadas y dadas por buenas antes de 90 s |
+| Fidelidad | 0,96 |
 
-- **Tiempos de los monstruos**, con la máquina cargada: guiones 0,1 s, fractal 1,1 s, babel 1,1 y 5,1 s, oráculo 4,6 s, infinito 7, 9 y 10 s, ovillo 24 s, malla 28 s, enigma 36 s, firmamento 39 s, abismo 48 s, helipuerto 49 s y cebolla 61 s.
-- **El ovillo se queda lejos de la imagen exacta**: su diferencia es 21, y la arena deja de sumar fidelidad a partir de 16.
-- **No se abre**: gigapixel, que mide 2,5 GB y pasa del tope de 512 MB.
-- **PDF reales**: no se ha podido pasar la prueba completa, porque compara con cuatro motores y aquí solo hay MuPDF. En sus 816 páginas, con MuPDF como único juez y su mismo criterio, 789 coinciden, 22 no y 5 no las abre MuPDF.
-- **En el MacBook Air M5**, con sus 10 núcleos, terminan las mismas 15 sesiones. Tiempo de dibujo, sin contar abrir el fichero: guiones 0,1 s, babel 0,4 y 1,7 s, infinito 0,6, 1,8 y 2 s, fractal 0,6 s, oráculo 2,7 s, ovillo 9 s, firmamento 14 s, malla 15 s, helipuerto 17 s, abismo 21 s, enigma 22 s y cebolla 42 s.
+- **Tiempos de los monstruos**, con la máquina cargada: babel 0,1 y 0,2 s, guiones 0,3 s, abismo 1,7 s, infinito 1,8, 4 y 5,9 s, oráculo 3,2 s, helipuerto 3,5 s, fractal 5,2 s, cebolla 9,4 s, ovillo 13 s, gigapixel 14 s, malla 19 s y enigma y firmamento 22 s.
+- **Diferencia con la imagen exacta**, donde 0 es idéntica y desde 16 no puntúa: enigma y firmamento 0, helipuerto 0,4, infinito de 0,5 a 1,7, ovillo 0,7, oráculo 0,7, fractal 0,8, guiones 0,9, cebolla 0,2, babel 0,6 y 0,9, y gigapixel 1,9.
+- **Memoria**: gigapixel llega a 2 GB en el proceso mayor, y abismo reparte más de 1 GB entre varios.
+- **PDF reales**: no se ha podido pasar la prueba completa, porque compara con cuatro motores y aquí solo hay MuPDF.
+- **En el MacBook Air M5**, con la versión 0.6.0 y sus 10 núcleos, terminan las mismas 16 sesiones y la interactividad da de 0,83 a 0,85 en tres vueltas (desplazarse 4 ms, saltar de página de 3 a 4 ms, ampliar 13 ms, página gigante 1,4 s). Tiempo de dibujo, sin contar abrir el fichero: babel 0,05 y 0,2 s, guiones 0,3 s, infinito 1,2, 2,9 y 3 s, abismo 1,3 s, oráculo 2,2 s, helipuerto 3,3 s, fractal 3,4 s, cebolla 5,5 s, ovillo 9 s, firmamento 12 s, gigapixel y malla 14 s y enigma 19 s.
 
 ## Qué dibuja de forma aproximada
 
-Dos casos no se dibujan copia a copia. Se deciden por el tamaño en pantalla y las repeticiones, no por el fichero:
+Algunos casos no se dibujan copia a copia. Se deciden por el tamaño en pantalla y las repeticiones, no por el fichero:
 
 - **Mosaicos diminutos**: si cada celda mide 1,25 píxeles o menos, se pinta su color medio. Llega hasta 4 píxeles cuando harían falta más de 20.000 celdas.
-- **Grupos repetidos**: un grupo de transparencia aislado que se pide más de 64 veces a 65 píxeles o menos se dibuja una vez en 128 × 128, y las demás copias salen de ahí reducidas.
+- **Mosaicos girados**: si hay 8 celdas o más, se dibuja una celda ampliada y cada píxel sale de ahí, con la media de lo que ve. Así no quedan juntas entre celdas.
+- **Letras diminutas**: por debajo de un cuarto de píxel de alto, cada letra es una caja con la misma tinta.
+- **Grupos repetidos**: un grupo de transparencia aislado que se pide más de 64 veces a 65 píxeles o menos se dibuja una vez en una losa, y las demás copias salen de ahí reducidas.
+
+Dos repeticiones se aprovechan sin aproximar nada:
+
+- **Plantillas**: si una página empieza con el mismo formulario que la anterior, con el mismo estado y sobre los mismos píxeles, se copia el resultado de la anterior. Se comprueban los tres.
+- **Recortes encadenados**: cuando a cada recorte le sigue un relleno que lo tapa entero, el color queda pendiente y solo se pinta lo que el siguiente recorte deja fuera.
+
+Además, una página pequeña llena de bordes que se tocan, o con grupos repetidos, se dibuja otra vez a 2 o 4 veces su tamaño y se reduce. Se decide contando los bordes de la página, no por el tiempo ni por el fichero.
 
 ## De quién es el código
 
@@ -88,7 +98,8 @@ El lector está escrito desde cero para este proyecto, con IA. No copia ni envue
 
 - **GnuCOBOL** compila el programa, y su biblioteca `libcob` aporta la lectura de ficheros y la aritmética decimal. El reloj, la memoria y los procesos hijos son llamadas al sistema.
 - **Normas públicas**: los formatos PDF, Deflate, JPEG, JPEG 2000, JBIG2, fax T.4 y T.6, TrueType, CFF y Type1, los cifrados RC4, AES, MD5 y SHA-2, y los algoritmos conocidos para leerlos. Sus tablas son datos de esas normas.
-- **Fuentes libres** en `recursos/fuentes` (Liberation, DejaVu y Droid Sans Fallback), para cuando el PDF no trae sus letras.
+- **Fuentes libres** en `recursos/fuentes` (Liberation, URW, DejaVu y Droid Sans Fallback), para cuando el PDF no trae sus letras.
+- **Una tabla de pdf.js** (Apache 2.0), con el orden de las letras de Calibri: 115 parejas de números.
 - **CMap de Adobe** para chino, japonés y coreano, en `recursos/cmap`.
 - **Colores de tinta**: los 16 colores base para pasar CMYK a RGB se midieron en la salida de MuPDF.
 
@@ -107,7 +118,7 @@ MuPDF y Python solo crean pruebas y comparan resultados. El lector no los usa.
 - **Imágenes**: de 1 a 16 bits, con paleta, máscaras y transparencia, giradas o dentro del contenido.
 - **Color**: gris, RGB, CMYK, Lab, tintas planas e ICC. El perfil ICC no se aplica, solo se mira cuántos canales tiene.
 
-`LADO_PX` va de 1 a 4096 y el fichero puede medir hasta 512 MB. Si algo suelto de la página no se entiende, se avisa por stderr y se dibuja el resto. Los errores que impiden seguir salen en JSON, con `"error"`, salvo los de uso, que van por stderr. Códigos de salida: 1 uso, 2 PDF no válido, 3 no admitido, 4 sistema.
+`LADO_PX` va de 1 a 4096 y de un fichero de más de 512 MB solo se cargan el principio y el final. Lo de en medio solo puede ser una imagen Flate de 8 bits, que se lee por trozos. Si algo suelto de la página no se entiende, se avisa por stderr y se dibuja el resto. Los errores que impiden seguir salen en JSON, con `"error"`, salvo los de uso, que van por stderr. Códigos de salida: 1 uso, 2 PDF no válido, 3 no admitido, 4 sistema.
 
 ## Qué falta
 
@@ -116,8 +127,8 @@ MuPDF y Python solo crean pruebas y comparan resultados. El lector no los usa.
 - Aplicar los perfiles ICC.
 - Dibujar los campos de formulario que no traen su aspecto hecho.
 - Sustituir mejor las fuentes no incrustadas: a veces cambia el grosor o la forma de la letra.
-- Velocidad en páginas enormes: algunas tardan de medio minuto a un minuto, aun con varios núcleos.
-- Ficheros de más de 512 MB.
+- Velocidad en algunas páginas enormes: `enigma`, `firmamento` y `malla` tardan unos 20 segundos, aun con varios núcleos.
+- Ficheros de más de 512 MB con otra cosa que no sea una imagen enorme en el centro.
 
 ## Dónde está cada cosa
 
@@ -126,8 +137,8 @@ MuPDF y Python solo crean pruebas y comparan resultados. El lector no los usa.
 - `src/cifrado.cpy` y `descifrar.cob`: PDF cifrados.
 - `src/pagina.cpy`, `operadores.cpy` y `trazado.cpy`: interpretar la página y pintar. `anotaciones.cpy` añade las anotaciones.
 - `src/degradados.cpy`, `funciones.cpy` y `grupos.cpy`: degradados, funciones de color y transparencia.
-- `src/mosaicos.cpy` y `losas.cpy`: motivos repetidos y grupos repetidos.
-- `src/reparto.cpy`: el reparto entre núcleos. `lotes.cpy` calcula por filas las funciones PostScript largas.
+- `src/mosaicos.cpy`, `telas.cpy` y `losas.cpy`: motivos repetidos, los girados y grupos repetidos. `aplazados.cpy`: recortes encadenados. `diminutas.cpy`: letras diminutas. `fino.cpy`: segunda pasada con más detalle.
+- `src/reparto.cpy`: el reparto entre núcleos. `franjas.cpy` e `inflado.cpy` reparten los contenidos muy largos y su descompresión, `seguidas.cpy` pasa de una página a otra y `calcos.cpy` guarda la plantilla. `lotes.cpy` calcula por filas las funciones PostScript largas.
 - `src/texto.cpy`, `fuentes.cpy`, `letras.cpy` y `nombres.cpy`: texto.
-- `src/imagen.cpy` y `jpeg.cpy`: imágenes. `fax.cob`, `jbig2.cob`, `jpx.cob` y `mq.cpy`: formatos de escáner.
+- `src/imagen.cpy` y `jpeg.cpy`: imágenes. `gigantes.cpy`: las que no caben descomprimidas. `fax.cob`, `jbig2.cob`, `jpx.cob` y `mq.cpy`: formatos de escáner.
 - `pruebas/formatos.py`: crea las imágenes de fax y JBIG2 de las pruebas.

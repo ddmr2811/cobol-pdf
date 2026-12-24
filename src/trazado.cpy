@@ -204,6 +204,7 @@ ruta-cerrar.
 
 *> Curva de Bezier desde el ultimo punto con controles cur-x/y(2..4).
 *> Diferencias hacia delante con 32 bits extra: el punto es la mitad alta.
+*> Los tramos se separan de la curva un octavo de pixel como mucho.
 ruta-curva.
     move cur-x(2) to pun-x
     move cur-y(2) to pun-y
@@ -220,12 +221,12 @@ ruta-curva.
         perform medir-flecha
     end-perform
     evaluate true
-        when flecha < 4400    move 0 to orden-curva
-        when flecha < 17500   move 1 to orden-curva
-        when flecha < 70000   move 2 to orden-curva
-        when flecha < 280000  move 3 to orden-curva
-        when flecha < 1120000 move 4 to orden-curva
-        when flecha < 4480000 move 5 to orden-curva
+        when flecha < 11000    move 0 to orden-curva
+        when flecha < 44000    move 1 to orden-curva
+        when flecha < 176000   move 2 to orden-curva
+        when flecha < 704000   move 3 to orden-curva
+        when flecha < 2816000  move 4 to orden-curva
+        when flecha < 11264000 move 5 to orden-curva
         when other            move 6 to orden-curva
     end-evaluate
     if orden-curva = 0
@@ -284,7 +285,7 @@ medir-flecha.
 *> Una figura es un conjunto de aristas repartidas por subfila de inicio.
 *> Hay 8 subfilas por pixel y 256 pasos horizontales.
 iniciar-figura.
-    move 0 to arista-n
+    move 0 to arista-n figura-bordes
     move 999999 to figura-ini
     move -1 to figura-fin
     if eg-recorte-caja not = recorte-ultimo
@@ -326,27 +327,32 @@ anadir-arista.
     add 1 to arista-n
     if ari-xa = ari-xb
         move ari-xa to ar-x(arista-n)
-        move 0 to ar-dx(arista-n)
+        set ar-dx-p(arista-n) to null
     else
         set ari-alto-p to address of en-nada(ari-yb + cero - ari-ya + 1)
         set ari-ancho-p to address of en-nada(ari-xb + cero - ari-xa + 1)
         set producto-p to address of en-nada(ari-xa
             + (sub-a * 8192 + 4096 - ari-ya) * ari-ancho / ari-alto + 1)
         move producto-bajo to ar-x(arista-n)
-        move 0 to ar-dx(arista-n)
-        if sub-b - sub-a > 1
+        set ar-dx-p(arista-n) to null
+        move sub-a to ahi
+        add 1 to ahi
+        if sub-b > ahi
             if ari-ancho < 0
-                set producto-p to address of en-nada(
-                    (ari-ancho * 8192 - ari-alto / 2) / ari-alto + 1)
+                set ar-dx-p(arista-n) to address of en-nada(
+                    (ari-ancho * 536870912 - ari-alto / 2)
+                    / ari-alto + 1)
             else
-                set producto-p to address of en-nada(
-                    (ari-ancho * 8192 + ari-alto / 2) / ari-alto + 1)
+                set ar-dx-p(arista-n) to address of en-nada(
+                    (ari-ancho * 536870912 + ari-alto / 2)
+                    / ari-alto + 1)
             end-if
-            move producto-bajo to ar-dx(arista-n)
         end-if
     end-if
     move sub-b to ar-fin(arista-n)
     move ari-giro to ar-giro(arista-n)
+    add sub-b to figura-bordes
+    subtract sub-a from figura-bordes
     move cubo(sub-a + 1) to ar-sig(arista-n)
     move arista-n to cubo(sub-a + 1)
     if sub-a < figura-ini
@@ -412,7 +418,8 @@ rasterizar.
             perform until arista = 0
                 add 1 to activa-n
                 move ar-x(arista) to act-x(activa-n)
-                move ar-dx(arista) to act-dx(activa-n)
+                move 32768 to act-x-resto(activa-n)
+                set act-dx-p(activa-n) to ar-dx-p(arista)
                 move ar-fin(arista) to act-fin(activa-n)
                 move ar-giro(arista) to act-giro(activa-n)
                 move ar-sig(arista) to arista
@@ -434,13 +441,37 @@ rasterizar.
         add 1 to subfila
         move 0 to queda-n desorden
         move x-minima to ultima-x
+        move cubo(subfila + 1) to arista
         perform varying activa from 1 by 1 until activa > activa-n
-            if act-fin(activa) > subfila
+            if act-fin(activa) <= subfila
+*>              La que empieza a menos de un pixel de donde otra acaba es
+*>              su continuacion: en su hueco no hay que ordenar. Con muchas
+*>              a la vez puede ser casualidad, y se ordenan aparte.
+                move 0 to ahi-64
+                if arista not = 0 and activa-n < 64
+                    set ahi-p to address of en-nada(ar-x(arista) + cero
+                        - act-x(activa) + 65536 + 1)
+                end-if
+                if ahi-64 > 0 and ahi-64 < 131072
+                    add 1 to queda-n
+                    move ar-x(arista) to act-x(queda-n)
+                    move 32768 to act-x-resto(queda-n)
+                    set act-dx-p(queda-n) to ar-dx-p(arista)
+                    move ar-fin(arista) to act-fin(queda-n)
+                    move ar-giro(arista) to act-giro(queda-n)
+                    move ar-sig(arista) to arista
+                    if act-x(queda-n) < ultima-x
+                        move 1 to desorden
+                    end-if
+                    move act-x(queda-n) to ultima-x
+                end-if
+            else
                 add 1 to queda-n
                 if queda-n not = activa
                     move act(activa) to act(queda-n)
                 end-if
-                add act-dx(queda-n) to act-x(queda-n)
+                set act-x-p(queda-n) to address of en-nada(
+                    act-x-fina(queda-n) + act-dx(queda-n) + 1)
                 if act-x(queda-n) < ultima-x
                     move 1 to desorden
                 end-if
@@ -448,6 +479,7 @@ rasterizar.
             end-if
         end-perform
         move queda-n to activa-n
+        move arista to cubo(subfila + 1)
         add 1 to sub-en-fila
         if sub-en-fila = 8 or subfila >= figura-fin
             if toca-max >= 0
@@ -478,7 +510,9 @@ ordenar-activas.
     move viejas-n to orden-ini
     add 1 to orden-ini
     move activa-n to orden-fin
-    if orden-fin - orden-ini > 24
+    move orden-ini to ahi
+    add 24 to ahi
+    if orden-fin > ahi
         move 1093 to hueco
         perform until hueco < 4
             if hueco < orden-fin - orden-ini
@@ -561,6 +595,20 @@ insertar-activas.
 
 *> Suma en acum la parte de cada pixel que cubren los tramos interiores.
 cubrir-subfila.
+    if activa-n = 2
+        move act-x(1) to tramo-xa
+        move act-x(2) to tramo-xb
+        if tramo-xa < recorte-xa
+            move recorte-xa to tramo-xa
+        end-if
+        if tramo-xb > recorte-xb
+            move recorte-xb to tramo-xb
+        end-if
+        if tramo-xb > tramo-xa
+            perform sumar-tramo
+        end-if
+        exit paragraph
+    end-if
     move 0 to giros
     perform varying activa from 1 by 1 until activa > activa-n
         if giros = 0
@@ -680,6 +728,8 @@ emitir-fila.
     evaluate true
         when destino = 2
             perform emitir-fila-mascara
+        when destino = 3
+            perform emitir-fila-aplazada
         when pintura = 1 and eg-mascara = 0 and pinta-alfa = 255
                 and eg-mezcla = 0 and eg-suave = 0 and calada-ya = 0
                 and forma-ya = 0
@@ -704,12 +754,7 @@ emitir-fila-lisa.
         if cubierto = 2048
             move celda to tirada-ini
             add 1 to celda
-            perform until celda > toca-max
-                if acum(celda) not = 0
-                    exit perform
-                end-if
-                add 1 to celda
-            end-perform
+            perform saltar-iguales
             move celda to tirada
             subtract tirada-ini from tirada
             if capa-n > 0
@@ -739,11 +784,47 @@ emitir-fila-lisa.
                     add celda to tapa-px
                     perform sumar-tapa
                 end-if
+                add 3 to octeto-px
+                add 1 to celda
+            else
+                move celda to tirada-ini
+                add 1 to celda
+                perform saltar-iguales
+                move celda to tirada
+                subtract tirada-ini from tirada
+                move tirada to num-doble
+                add num-doble to tirada
+                add num-doble to tirada
+                add tirada to octeto-px
             end-if
-            add 3 to octeto-px
-            add 1 to celda
         end-if
     end-perform.
+
+*> Lleva celda al siguiente cambio de cobertura, o detras de la figura.
+saltar-iguales.
+    set ahi-p to address of en-nada((toca-max - 1) / 8 + 2)
+    move ahi to acum-bloque-fin
+    perform until celda > toca-max
+        if acum(celda) not = 0
+            exit paragraph
+        end-if
+        add 1 to celda
+        set ahi-p to address of en-nada((celda b-and 7) + 1)
+        if ahi = 1
+            set ahi-p to address of en-nada(celda / 8 + 2)
+            move ahi to acum-bloque
+            perform until acum-bloque > acum-bloque-fin
+                if acum-ocho(acum-bloque) not = ocho-ceros
+                    exit perform
+                end-if
+                add 1 to acum-bloque
+            end-perform
+            set ahi-p to address of en-nada(acum-bloque * 8 - 6)
+            move ahi to celda
+        end-if
+    end-perform
+    move toca-max to celda
+    add 1 to celda.
 
 *> Una fila entera ya pintada del color actual, para copiar tiradas.
 preparar-fila-color.
@@ -870,12 +951,26 @@ emitir-fila-mascara.
 *> ============================================================== Recorte
 *> Recorta con la ruta actual. Un rectangulo recto solo ajusta los limites.
 recortar-con-ruta.
+    if apl-activa = 1
+        perform es-ruta-rectangulo
+        if es-rectangulo = 1 or ruta-n = 0
+                or eg-mascara <= eg-mascara-base
+            perform soltar-aplazado
+        end-if
+    end-if
     perform ajustar-recorte
     if eg-rec-x1 = 0
+        perform soltar-aplazado
         exit paragraph
     end-if
     perform es-ruta-rectangulo
     if es-rectangulo = 1
+        exit paragraph
+    end-if
+    move 1 to apl-recortado
+    if apl-activa = 1
+        perform figura-desde-ruta
+        perform recortar-aplazado
         exit paragraph
     end-if
     if eg-mascara-tope >= max-mascaras and eg-mascara-libre = 0
@@ -973,6 +1068,15 @@ es-ruta-rectangulo.
 *> giro, y la regla nonzero los junta en una sola figura.
 figura-de-trazo.
     move 0 to obl-ruta
+    if filas-fondo not = grosor-fondo
+        move filas-fondo to grosor-fondo
+        move -1 to gro-ancho
+        move low-values to gro-matriz
+        move fino to grano
+        if filas-fondo > 0
+            move 1 to grano
+        end-if
+    end-if
     if eg(1:32) = gro-matriz and eg-ancho = gro-ancho
         move gro-medio to medio-ancho
         move gro-oblicuo to oblicuo
@@ -1025,10 +1129,10 @@ medir-grosor.
     move 0 to oblicuo
 *>  Grosor cero es un pixel. Lo muy fino se aclara, pero sin desaparecer.
     if eg-ancho <= 0 or medio-ancho <= 0
-        move 32768 to medio-ancho
+        multiply 32768 by grano giving medio-ancho
     else
-        if medio-ancho < 5900
-            move 5900 to medio-ancho
+        if medio-ancho < 5900 * grano
+            multiply 5900 by grano giving medio-ancho
         else
             move gro-ejes to oblicuo
         end-if
@@ -1091,6 +1195,12 @@ trazar-subruta.
     move 0 to tra-cerrada
     if ruta-tipo(tra-fin) = 4
         move 1 to tra-cerrada
+        if tra-fin - tra-ini > 3 and tra-fin - tra-ini < 10 and oblicuo = 0
+            perform mirar-marco
+            if es-marco = 1
+                exit paragraph
+            end-if
+        end-if
     end-if
     perform varying tra-i from tra-ini by 1 until tra-i >= tra-fin
         if ruta-x(tra-i) not = ruta-x(tra-i + 1)
@@ -1123,6 +1233,152 @@ trazar-subruta.
             perform poner-circulo
         end-if
     end-if.
+
+*> Un rectangulo cerrado, recto o girado, es su contorno de fuera menos el de
+*> dentro. Con union redonda, solo si la esquina no llega a notarse.
+mirar-marco.
+    move 0 to es-marco
+    evaluate true
+        when eg-union = 0 and eg-inglete >= 1414213563
+            continue
+        when eg-union = 1 and medio-ancho <= 8192
+            continue
+        when other
+            exit paragraph
+    end-evaluate
+*>  Fuera los puntos repetidos.
+    move 0 to mar-n
+    perform varying tra-i from tra-ini by 1 until tra-i > tra-fin
+        if ruta-tipo(tra-i) = 2
+            exit paragraph
+        end-if
+        if mar-n = 0
+            move 1 to mar-n
+            move ruta-punto(tra-i) to mar-punto(1)
+        else
+            if ruta-x(tra-i) not = mar-x(mar-n)
+                    or ruta-y(tra-i) not = mar-y(mar-n)
+                add 1 to mar-n
+                move ruta-punto(tra-i) to mar-punto(mar-n)
+            end-if
+        end-if
+    end-perform
+    if mar-x(mar-n) = mar-x(1) and mar-y(mar-n) = mar-y(1)
+        subtract 1 from mar-n
+    end-if
+    if mar-n < 4
+        exit paragraph
+    end-if
+*>  Y los que estan en mitad de un lado.
+    move mar-n to mar-de
+    move mar-punto(1) to mar-punto(mar-n + 1)
+    move 0 to mar-q
+    perform varying mar-i from 1 by 1 until mar-i > mar-n
+        set mar-ax-p to address of
+            en-nada(mar-x(mar-i) + cero - mar-x(mar-de) + 1)
+        set mar-ay-p to address of
+            en-nada(mar-y(mar-i) + cero - mar-y(mar-de) + 1)
+        set mar-bx-p to address of
+            en-nada(mar-x(mar-i + 1) + cero - mar-x(mar-i) + 1)
+        set mar-by-p to address of
+            en-nada(mar-y(mar-i + 1) + cero - mar-y(mar-i) + 1)
+        set cruz-p to address of en-nada(mar-ax * mar-by - mar-ay * mar-bx + 1)
+        set punto-esc-p to address of
+            en-nada(mar-ax * mar-bx + mar-ay * mar-by + 1)
+        perform medir-holgura
+        if punto-esc <= 0 or cruz > mar-holgura or cruz < mar-menos
+            if mar-q = 4 or punto-esc > mar-holgura
+                    or punto-esc < mar-menos
+                exit paragraph
+            end-if
+            add 1 to mar-q
+            move mar-punto(mar-i) to esq-punto(mar-q)
+        end-if
+        move mar-i to mar-de
+    end-perform
+    if mar-q not = 4
+        exit paragraph
+    end-if
+*>  Con cuatro angulos rectos no hace falta mirar mas.
+    set mar-ax-p to address of en-nada(esq-x(2) + cero - esq-x(1) + 1)
+    set mar-ay-p to address of en-nada(esq-y(2) + cero - esq-y(1) + 1)
+    set mar-bx-p to address of en-nada(esq-x(4) + cero - esq-x(1) + 1)
+    set mar-by-p to address of en-nada(esq-y(4) + cero - esq-y(1) + 1)
+    move mar-ax to seg-dx
+    move mar-ay to seg-dy
+    perform medir-segmento
+    move seg-largo to mar-largo-a
+    move mar-bx to seg-dx
+    move mar-by to seg-dy
+    perform medir-segmento
+    move seg-largo to mar-largo-b
+    if mar-largo-a < 1 or mar-largo-b < 1
+        exit paragraph
+    end-if
+    move 1 to es-marco
+    set mar-ex-p to address of
+        en-nada(mar-ax * medio-ancho / mar-largo-a + 1)
+    set mar-ey-p to address of
+        en-nada(mar-ay * medio-ancho / mar-largo-a + 1)
+    set mar-fx-p to address of
+        en-nada(mar-bx * medio-ancho / mar-largo-b + 1)
+    set mar-fy-p to address of
+        en-nada(mar-by * medio-ancho / mar-largo-b + 1)
+    move 4 to pol-n
+    perform poner-esquinas
+    perform poner-poligono
+    if mar-largo-a > medio-ancho * 2 and mar-largo-b > medio-ancho * 2
+        set mar-ex-p to address of en-nada(1 - mar-ex)
+        set mar-ey-p to address of en-nada(1 - mar-ey)
+        set mar-fx-p to address of en-nada(1 - mar-fx)
+        set mar-fy-p to address of en-nada(1 - mar-fy)
+        perform poner-esquinas
+        move 1 to pol-hueco
+        perform poner-poligono
+        move 0 to pol-hueco
+    end-if.
+
+*> Lo que puede dar un producto solo por redondear los puntos.
+medir-holgura.
+    move mar-ax to mar-holgura
+    if mar-ax < 0
+        set mar-holgura-p to address of en-nada(1 - mar-ax)
+    end-if
+    if mar-ay < 0
+        set mar-holgura-p to address of en-nada(mar-holgura - mar-ay + 1)
+    else
+        set mar-holgura-p to address of en-nada(mar-holgura + mar-ay + 1)
+    end-if
+    if mar-bx < 0
+        set mar-holgura-p to address of en-nada(mar-holgura - mar-bx + 1)
+    else
+        set mar-holgura-p to address of en-nada(mar-holgura + mar-bx + 1)
+    end-if
+    if mar-by < 0
+        set mar-holgura-p to address of en-nada(mar-holgura - mar-by + 1)
+    else
+        set mar-holgura-p to address of en-nada(mar-holgura + mar-by + 1)
+    end-if
+    set mar-holgura-p to address of en-nada(mar-holgura * 2 + 1)
+    set mar-menos-p to address of en-nada(1 - mar-holgura).
+
+poner-esquinas.
+    set producto-p to address of en-nada(esq-x(1) - mar-ex - mar-fx + 1)
+    move producto-bajo to pol-x(1)
+    set producto-p to address of en-nada(esq-y(1) - mar-ey - mar-fy + 1)
+    move producto-bajo to pol-y(1)
+    set producto-p to address of en-nada(esq-x(2) + mar-ex - mar-fx + 1)
+    move producto-bajo to pol-x(2)
+    set producto-p to address of en-nada(esq-y(2) + mar-ey - mar-fy + 1)
+    move producto-bajo to pol-y(2)
+    set producto-p to address of en-nada(esq-x(3) + mar-ex + mar-fx + 1)
+    move producto-bajo to pol-x(3)
+    set producto-p to address of en-nada(esq-y(3) + mar-ey + mar-fy + 1)
+    move producto-bajo to pol-y(3)
+    set producto-p to address of en-nada(esq-x(4) - mar-ex + mar-fx + 1)
+    move producto-bajo to pol-x(4)
+    set producto-p to address of en-nada(esq-y(4) - mar-ey + mar-fy + 1)
+    move producto-bajo to pol-y(4).
 
 trazar-segmento.
     move ruta-x(tra-i) to seg-xa
@@ -1291,6 +1547,9 @@ poner-poligono.
         (pol-x(2) - ari-ancho) * (pol-y(3) - ari-alto)
         - (pol-y(2) - ari-alto) * (pol-x(3) - ari-ancho) + 1)
     move producto to giro-poligono
+    if pol-hueco = 1
+        set giro-poligono-p to address of en-nada(0 - giro-poligono)
+    end-if
     perform varying pol-i from 1 by 1 until pol-i > pol-n
         move pol-i to pol-j
         add 1 to pol-j

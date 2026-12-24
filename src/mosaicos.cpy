@@ -12,9 +12,20 @@ mirar-mosaico-fino.
             or pat-enorme(pat-i) = 1
         exit paragraph
     end-if
-    move 1250000000 to fin-tope
+    move 1 to fin-grano
+    if filas-fondo = 0
+        move fino to fin-grano
+    end-if
+    if tela-grano > 0
+        move tela-grano to fin-grano
+    end-if
+    compute fin-tope = 1250000000 * fin-grano
+    if tela-grano > 0
+        compute fin-tope = 300000000 * fin-grano
+    end-if
     if modo-medio = 1
-        move 2000000000 to fin-tope
+        divide medio-basto into medio-lado giving fin-grano
+        compute fin-tope = 2000000000 * fin-grano
     end-if
     compute fin-x = function abs((pat-a(pat-i 1) * base-m(1)
         + pat-a(pat-i 2) * base-m(3)) / 1000000000
@@ -30,7 +41,7 @@ mirar-mosaico-fino.
             and fin-lado < 2000000000000
         move 1 to mos-juntas
     end-if
-    if fin-lado > 4000000000
+    if fin-lado > 4000000000 * fin-grano
         exit paragraph
     end-if
     compute fin-area = function sqrt(fin-x * fin-x + fin-y * fin-y)
@@ -42,7 +53,8 @@ mirar-mosaico-fino.
         * pat-paso-y(pat-i) / 1000000000)
     move function max(fin-lado fin-x fin-y) to fin-lado
     if fin-lado > fin-tope
-        if fin-lado > 4000000000 or modo-medio = 1
+        if fin-lado > 4000000000 * fin-grano or modo-medio = 1
+                or (mos-juntas = 1 and pat-tinta(pat-i) not = 2)
             exit paragraph
         end-if
         compute fin-area = fin-area / 1000000
@@ -122,6 +134,8 @@ buscar-pat.
     move "Matrix" to clave
     perform leer-matriz
     move matriz-a(1:32) to pat(pat-i)(9:32)
+    move ma(5) to pat-e(pat-i)
+    move ma(6) to pat-f(pat-i)
     move lista-hay-gran to pat-enorme(pat-i)
     move "XStep" to clave
     move 0 to tok-num
@@ -142,6 +156,17 @@ buscar-pat.
 *> Dentro de otra media: se apunta y se deja en blanco. Un motivo que se usa a
 *> si mismo ya esta a medias y no pinta nada.
 pedir-media.
+    perform varying medio-px from pend-n by -1 until medio-px < 1
+        if pend(medio-px) = pat-i or pat-estado(pend(medio-px)) = 1
+            exit perform
+        end-if
+    end-perform
+    if medio-px > 0
+        if pend(medio-px) = pat-i
+            move 1 to medio-falta
+            exit paragraph
+        end-if
+    end-if
     if pat-estado(pat-i) = 0 and pend-n < 2000
         add 1 to pend-n
         move pat-i to pend(pend-n)
@@ -182,11 +207,27 @@ calcular-media.
 
 dibujar-media.
     move pat-i to medio-px
-    move pat-pos(pat-i) to patron-pos
+    move pat-pos(pat-i) to patron-pos stream-dic
     perform entrar-estructura
     perform entrar-llamada
     move 0 to ruta-n
     move 0 to eg-rec-x0 eg-rec-y0 eg-mascara eg-suave eg-mezcla
+    move medio-basto to medio-lado
+    move 0 to medio-fila
+    perform varying medio-px from 1 by 1 until medio-px > pend-n
+        if pat-estado(pend(medio-px)) = 1
+            add 1 to medio-fila
+        end-if
+    end-perform
+    if medio-fila <= medio-hondo and pat-paso-x(pat-i) = pat-paso-y(pat-i)
+            and pat-paso-x(pat-i) <= 128000000000
+        divide pat-paso-x(pat-i) by 1000000000 giving medio-lado
+        if medio-lado < medio-basto or medio-lado > ancho-px
+                or medio-lado > alto-px
+                or medio-lado * 1000000000 not = pat-paso-x(pat-i)
+            move medio-basto to medio-lado
+        end-if
+    end-if
     compute eg-rec-x1 = function min(medio-lado ancho-px)
     compute eg-rec-y1 = function min(medio-lado alto-px)
     move 255 to eg-alfa-rell eg-alfa-traz

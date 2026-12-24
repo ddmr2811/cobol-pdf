@@ -207,7 +207,7 @@ def es_tiempo(valor):
     return isinstance(valor, float) and 0 <= valor < 20
 
 
-MOTOR_JSON = {"paso": "motor", "nombre": "COBOL PDF", "version": "0.4.0"}
+MOTOR_JSON = {"paso": "motor", "nombre": "COBOL PDF", "version": "0.6.0"}
 
 
 def comprobar_dibujo(nombre, pdf, lado, puntos, imagen, margen=0, pagina=1, paginas=1, aviso=""):
@@ -577,6 +577,93 @@ def comprobar_reparto():
         dibujos.append(ppm.read_bytes() if proceso.returncode == 0 else None)
     anotar("reparto", dibujos[0] is not None and dibujos[0] == dibujos[1],
            "mismo dibujo con 1 y con 7 nucleos")
+    # Un contenido largo se descomprime entre varios procesos y se corta en tramos.
+    azar = random.Random(7)
+    ordenes = b"".join(b"%.2f %.2f %.2f rg %.3f %.3f %.2f %.2f re f\n" % (
+        azar.random(), azar.random(), azar.random(), azar.random() * 200, azar.random() * 200,
+        azar.random() * 9, azar.random() * 9) for _ in range(30000))
+    compresor = zlib.compressobj(6, zlib.DEFLATED, 15, 5)
+    comprimido = compresor.compress(ordenes) + compresor.flush()
+    dibujos = []
+    for nucleos in ("1", "7"):
+        proceso, _, ppm = ejecutar(f"tramos_{nucleos}", pdf_simple(
+            comprimido, b"[0 0 200 200]", b"/Filter/FlateDecode"), 300, entorno={
+                "COBOLPDF_NUCLEOS": nucleos, "COBOLPDF_FRANJAS_MIN": "200"})
+        dibujos.append(ppm.read_bytes() if proceso.returncode == 0 else None)
+    anotar("tramos", dibujos[0] is not None and dibujos[0] == dibujos[1],
+           "contenido largo, mismo dibujo con 1 y con 7 nucleos")
+
+
+def comprobar_repetido():
+    """Lo que se aprovecha de una vez para otra tiene que salir como si se dibujara entero."""
+    # El formulario no trae recursos: usa los de cada pagina, y /G no es igual en todas.
+    formulario = stream(b"/G gs 6 w " + b"0 .3 1 RG 5 5 m 95 40 l S .8 g 30 30 40 20 re f " * 9,
+                        b"/Type/XObject/Subtype/Form/BBox[0 0 100 60]")
+    contenidos = (b"/F Do 1 0 0 rg 5 5 20 20 re f", b"/F Do 0 0 1 rg 60 5 20 20 re f", b"/F Do",
+                  b"0 1 0 rg 0 0 50 60 re f /F Do", b".5 0 0 .5 9 9 cm /F Do", b"/F Do 1 0 0 rg 5 5 20 20 re f")
+    alfas = (b"1", b"1", b".4", b".4", b".4", b"1")
+    objetos = {1: b"<</Type/Catalog/Pages 2 0 R>>", 5: formulario,
+               2: b"<</Type/Pages/Count 6/Kids[" + b" ".join(b"%d 0 R" % (10 + n) for n in range(6)) + b"]>>"}
+    for numero, (contenido, alfa) in enumerate(zip(contenidos, alfas)):
+        objetos[10 + numero] = (b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 100 60]/Contents %d 0 R" % (20 + numero)
+                                + b"/Resources<</XObject<</F 5 0 R>>/ExtGState<</G<</ca " + alfa
+                                + b"/CA " + alfa + b">>>>>>>>")
+        objetos[20 + numero] = stream(contenido)
+    for numero in range(1, max(objetos)):
+        objetos.setdefault(numero, b"null")
+    pdf = crear_pdf(objetos)
+    paginas = [str(numero) for numero in range(1, 7)]
+    sueltas = []
+    for pagina in paginas:
+        proceso, _, ppm = ejecutar("plantilla", pdf, 200, pagina)
+        sueltas.append(ppm.read_bytes() if proceso.returncode == 0 else None)
+    prefijo = SALIDA / "plantilla_juntas"
+    subprocess.run([str(MOTOR), str(SALIDA / "plantilla.pdf"), "200", str(prefijo), *paginas],
+                   capture_output=True, timeout=20)
+    juntas = [Path(f"{prefijo}_p{pagina}.ppm").read_bytes() for pagina in paginas]
+    anotar("plantilla", juntas == sueltas and len(set(juntas)) == 5,
+           "seis paginas seguidas salen como de una en una")
+
+    # Escalones encajados: con un relleno rectangular se aplazan y con un hexagono no.
+    dibujos = []
+    for relleno in (b"-9 -9 200 200 re f", b"-9 -9 m 90 -20 l 200 -9 l 200 200 l 90 220 l -9 200 l f"):
+        pasos = b"".join(
+            b"%d %d m %d %d l %d 50 l 50 50 l 50 %d l %d %d l h W n %.2f %.2f %.2f rg " % (
+                paso, paso, 100 - paso, paso, 100 - paso, 100 - paso, paso, 100 - paso,
+                paso % 3 / 2, paso % 5 / 4, paso % 7 / 6) + relleno + b"\n" for paso in range(40))
+        proceso, _, ppm = ejecutar(f"recortes_{len(dibujos)}", pdf_simple(
+            pasos + b"0 0 1 RG 0 0 m 100 100 l S", b"[0 0 100 100]"), 200)
+        dibujos.append(ppm.read_bytes() if proceso.returncode == 0 else b"")
+    mayor = diferencia(*dibujos)
+    anotar("recortes_encadenados", mayor <= 1 and len(set(dibujos[0][15:])) > 3, f"diferencia maxima {mayor}")
+
+    # Un motivo girado, frente a sus celdas dibujadas una a una con el mismo giro.
+    giro, celda = b".8 .6 -.6 .8 3 5", b"1 0 0 rg 0 0 5 10 re f 0 0 1 rg 5 5 5 5 re f"
+    copias = b"".join(b"q 1 0 0 1 %d %d cm " % (10 * x, 10 * y) + celda + b" Q\n"
+                      for x in range(-3, 16) for y in range(-10, 13))
+    dibujos = [ejecutar(f"motivo_girado_{parte}", pdf, 200)[2].read_bytes()[-120000:] for parte, pdf in (
+        ("a", pdf_con_recursos(b"/Pattern cs /P scn 0 0 100 100 re f", b"[0 0 100 100]", b"/Pattern<</P 5 0 R>>",
+                               otros={5: stream(celda, b"/PatternType 1/PaintType 1/TilingType 1/Resources<<>>"
+                                                b"/BBox[0 0 10 10]/XStep 10/YStep 10/Matrix[" + giro + b"]")})),
+        ("b", pdf_simple(giro + b" cm " + copias, b"[0 0 100 100]")))]
+    media = sum(abs(una - otra) for una, otra in zip(*dibujos)) / len(dibujos[0])
+    anotar("motivo_girado", media < 3, f"diferencia media {media:.2f}")
+
+
+def comprobar_bucles():
+    """Lo que se dibuja a si mismo se corta, y lo demas de la pagina sale."""
+    formulario = stream(b"/F Do /F Do 1 0 0 rg 0 0 10 10 re f",
+                        b"/Type/XObject/Subtype/Form/BBox[0 0 20 20]/Resources 5 0 R")
+    motivo = stream(b"/Pattern cs /P scn 0 0 10 10 re f",
+                    b"/PatternType 1/PaintType 1/TilingType 1/BBox[0 0 10 10]/XStep 10/YStep 10/Resources 5 0 R")
+    pdf = pdf_con_recursos(
+        b"/F Do /Pattern cs /P scn 0 0 20 20 re f 0 0 1 rg 10 10 10 10 re f", b"[0 0 20 20]",
+        b"/XObject<</F 6 0 R>>/Pattern<</P 7 0 R>>", otros={
+            5: b"<</XObject<</F 6 0 R>>/Pattern<</P 7 0 R>>>>", 6: formulario, 7: motivo})
+    proceso, _, ppm = ejecutar("bucles", pdf, 20)
+    datos = ppm.read_bytes()[-1200:] if proceso.returncode == 0 else b""
+    bien = datos[45:48] == b"\0\0\xff" and datos[-60:-57] == b"\xff\0\0"
+    anotar("bucles", bien, "formulario y motivo que se usan a si mismos")
 
 
 def main():
@@ -708,6 +795,8 @@ def main():
     comprobar_tamanos(colores)
     comprobar_estado()
     comprobar_reparto()
+    comprobar_repetido()
+    comprobar_bucles()
 
     comprimido = zlib.compress(dibujo + b" " * 9000)
     comprobar_dibujo("flate_sin_final", pdf_simple(comprimido[:-12], caja, flate), 40,
