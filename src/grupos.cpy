@@ -5,11 +5,7 @@ leer-modo-mezcla.
     if val-pos = 0
         exit paragraph
     end-if
-    move val-pos to lugar
-    perform leer-token
-    if es-lista-abre
-        perform leer-token
-    end-if
+    perform leer-nombre-mezcla
     evaluate tok-texto
         when "Normal"     move 0 to eg-mezcla
         when "Compatible" move 0 to eg-mezcla
@@ -33,6 +29,42 @@ leer-modo-mezcla.
             move "modo de mezcla no admitido" to fallo-detalle
             perform avisar
     end-evaluate.
+
+*> El nombre que hay en val-pos. De una lista vale el primero conocido.
+leer-nombre-mezcla.
+    move val-pos to lugar
+    perform leer-token
+    if not es-lista-abre
+        exit paragraph
+    end-if
+    perform until lugar > lim
+        perform leer-token
+        if not es-nombre
+            move "Normal" to tok-texto
+            set es-nombre to true
+            exit perform
+        end-if
+        evaluate tok-texto
+            when "Normal"
+            when "Compatible"
+            when "Multiply"
+            when "Screen"
+            when "Darken"
+            when "Lighten"
+            when "Overlay"
+            when "Difference"
+            when "HardLight"
+            when "ColorDodge"
+            when "ColorBurn"
+            when "SoftLight"
+            when "Exclusion"
+            when "Hue"
+            when "Saturation"
+            when "Color"
+            when "Luminosity"
+                exit perform
+        end-evaluate
+    end-perform.
 
 *> ----------------------------------------------------------------- Capas
 *> dic-pos es el formulario. Abre una capa si su grupo la necesita.

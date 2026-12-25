@@ -19,6 +19,8 @@ La tabla que relaciona las letras de Calibri con Unicode (`orden-calibri-texto`,
 
 Los nombres de letras, los códigos de fax, las tablas de JBIG2, JPEG 2000 y cifrado y los datos parecidos salen de las normas públicas de cada formato.
 
-Los 16 colores base para pasar CMYK a RGB se midieron en la salida de MuPDF. No se copió su código.
+La tabla para pasar CMYK a RGB (`src/tintas-datos.cpy`, 6.561 colores) se midió en la salida de MuPDF con `herramientas/tintas.py`. No se copió su código.
+
+En macOS, el lector abre las fuentes que ya trae el sistema cuando el PDF pide una por su nombre. No se copian ni se distribuyen.
 
 PyMuPDF (AGPL-3.0) y NumPy solo se usan en las pruebas, para comparar. El lector no los necesita.

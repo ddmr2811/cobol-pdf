@@ -221,12 +221,41 @@ leer-degradado.
         move val-pos to fun-pos
         perform preparar-funcion
         move fn-raiz to deg-funcion
+        perform contar-entradas
+        if deg-funcion = 0
+            exit paragraph
+        end-if
         if deg-tipo > 1
             perform tabla-de-degradado
         end-if
     end-if
     if deg-funcion not = 0 or deg-tipo > 3
         move 1 to deg-bien
+    end-if.
+
+*> Un degradado por funcion pide dos entradas, y los demas una. Si la funcion
+*> quiere otra cosa, no se sabe que darle y no se pinta.
+contar-entradas.
+    move 1 to deg-num
+    if deg-tipo = 1
+        move 2 to deg-num
+    end-if
+    if fn-tipo(fn-raiz) not = 9
+        if fn-tipo(fn-raiz) < 8 and fn-ent(fn-raiz) not = deg-num
+            move 0 to deg-funcion
+        end-if
+    else
+        perform varying fn-k from 1 by 1 until fn-k > fn-sal(fn-raiz)
+            move fnum(fn-a(fn-raiz) + fn-k - 1) to fn-i
+            if fn-tipo(fn-i) < 8 and fn-ent(fn-i) not = deg-num
+                move 0 to deg-funcion
+            end-if
+        end-perform
+    end-if
+    if deg-funcion = 0
+        move "la funcion del degradado no lleva esas entradas"
+            to fallo-detalle
+        perform avisar
     end-if.
 
 color-en-cuatro.

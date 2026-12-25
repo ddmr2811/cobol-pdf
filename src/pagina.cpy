@@ -470,11 +470,7 @@ mirar-una-mezcla.
     move "BM" to clave
     perform buscar-valor
     if val-pos not = 0
-        move val-pos to lugar
-        perform leer-token
-        if es-lista-abre
-            perform leer-token
-        end-if
+        perform leer-nombre-mezcla
         if es-nombre and tok-texto not = "Normal"
                 and tok-texto not = "Compatible"
                 and tok-texto not = "Multiply" and tok-texto not = "Darken"
@@ -516,7 +512,17 @@ juntar-contenidos.
     move 0 to grupo-n
     move zona-fin to lista-ini
     move 0 to contenido-ini trozo-n
-    perform until trozo-n = 5000
+    if trozos-puntero = null
+        compute punto = max-trozos * 16
+        call "malloc" using by value punto returning trozos-puntero
+        if trozos-puntero = null
+            move "sin memoria" to fallo-detalle
+            perform fallo-no-admitido
+            exit paragraph
+        end-if
+        set address of trozos to trozos-puntero
+    end-if
+    perform until trozo-n = max-trozos
         move zona-fin to lim
         move hijos-pos to lugar val-pos
         perform leer-token

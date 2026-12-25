@@ -145,10 +145,25 @@ copy "jpx-datos.cpy".
     05 ycc-bb               binary-double occurs 256.
 01  tablas-tinta.
     05 tintas-hechas        binary-long value 0.
-    05 tin-peso             binary-long occurs 256.
+    05 tin-paso             occurs 256.
+       10 tin-celda         binary-long.
+       10 tin-peso          binary-long.
+       10 tin-lista         binary-long.
+       10 tin-por-9         binary-long.
+       10 tin-por-81        binary-long.
+01  tin-puntero             usage pointer value null.
+01  tin-tabla               based.
     05 filler               occurs 256.
-       10 filler            occurs 8.
+       10 filler            occurs 729.
           15 tin-q          binary-long occurs 3.
+*> Los ocho vecinos de una mezcla dentro de la tabla de su negro.
+01  tin-n                   binary-double.
+01  tin-n-p redefines tin-n             usage pointer.
+01  tin-vecinos.
+    05 tin-v                binary-double occurs 8.
+01  redefines tin-vecinos.
+    05 tin-v-p              usage pointer occurs 8.
+01  tin-bajo                binary-long.
 01  tin-c                   binary-long.
 01  tin-m                   binary-long.
 01  tin-y                   binary-long.

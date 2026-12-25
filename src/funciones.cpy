@@ -93,38 +93,43 @@ componentes-a-rgb.
         en-nada((compo(3) * 255 + 500000000) / 1000000000 + 1)
     move compo-num to color-b.
 
+*> Entre los pasos medidos se mezcla segun la parte de cada uno.
 cmyk-a-rgb.
-    if tintas-listas = 0
-        move 1 to tintas-listas
-        perform varying tinta from 1 by 1 until tinta > 16
-            move tinta-color(tinta 1) to tinta-bin(tinta 1)
-            move tinta-color(tinta 2) to tinta-bin(tinta 2)
-            move tinta-color(tinta 3) to tinta-bin(tinta 3)
-        end-perform
-    end-if
     perform acotar-componentes
+    move 1 to tinta-base ti-k
     perform varying comp-i from 1 by 1 until comp-i > 4
-        move compo(comp-i) to tinta-parte(comp-i 2)
-        subtract compo(comp-i) from 1000000000
+        divide compo(comp-i) by 125000000 giving tinta-celda
+        if tinta-celda > 7
+            move 7 to tinta-celda
+        end-if
+        compute tinta-parte(comp-i 2) =
+            compo(comp-i) * 8 - tinta-celda * 1000000000
+        subtract tinta-parte(comp-i 2) from 1000000000
             giving tinta-parte(comp-i 1)
+        compute tinta-base = tinta-base + tinta-celda * ti-k
+        move ti-k to tinta-salto(comp-i)
+        multiply 9 by ti-k
     end-perform
-    move 0 to tinta-r tinta-g tinta-b tinta
+    move 0 to tinta-r tinta-g tinta-b
     perform varying ti-c from 1 by 1 until ti-c > 2
       perform varying ti-m from 1 by 1 until ti-m > 2
         perform varying ti-y from 1 by 1 until ti-y > 2
           perform varying ti-k from 1 by 1 until ti-k > 2
-            add 1 to tinta
             set tinta-peso-p to address of en-nada(
                 tinta-parte(1 ti-c) * tinta-parte(2 ti-m) / 1000000000
                 * tinta-parte(3 ti-y) / 1000000000
                 * tinta-parte(4 ti-k) / 1000000000 + 1)
             if tinta-peso > 0
+                compute tinta = tinta-base + (ti-c - 1) * tinta-salto(1)
+                    + (ti-m - 1) * tinta-salto(2)
+                    + (ti-y - 1) * tinta-salto(3)
+                    + (ti-k - 1) * tinta-salto(4)
                 set tinta-r-p to address of en-nada(
-                    tinta-r + tinta-peso * tinta-bin(tinta 1) + 1)
+                    tinta-r + tinta-peso * tinta-oct(tinta 1) + 1)
                 set tinta-g-p to address of en-nada(
-                    tinta-g + tinta-peso * tinta-bin(tinta 2) + 1)
+                    tinta-g + tinta-peso * tinta-oct(tinta 2) + 1)
                 set tinta-b-p to address of en-nada(
-                    tinta-b + tinta-peso * tinta-bin(tinta 3) + 1)
+                    tinta-b + tinta-peso * tinta-oct(tinta 3) + 1)
             end-if
           end-perform
         end-perform
@@ -590,6 +595,14 @@ leer-calculadora.
                 add 1 to cod-n
                 move 1 to cod-op(cod-n)
                 move tok-num to cod-valor(cod-n)
+                if tok-num > cal-tope or tok-num < cal-tope-menos
+                    move 41 to cod-op(cod-n)
+                    if num-ent > 9000000000
+                        compute cod-real(cod-n) = tok-gran
+                    else
+                        compute cod-real(cod-n) = tok-num / 1000000000
+                    end-if
+                end-if
             when es-otro and car = "{"
                 perform abrir-bloque
             when es-otro and car = "}"
@@ -893,15 +906,20 @@ evaluar-muestreada.
 
 *> La pila empieza en 11 para que un programa mal hecho no salga de ella. Lo
 *> que tome de debajo vale cero, y no lo que dejara el pixel anterior.
+*> Con enteros por mil millones. Si algo no cabe, se repite con coma flotante.
 evaluar-calculadora.
     move low-values to cal-fondo
     move 10 to cal-n
+    move 0 to cal-gran
     perform varying cal-i from 1 by 1 until cal-i > fn-ent(fn-i)
         add 1 to cal-n
         move fun-ent(cal-i) to cal(cal-n)
+        if fun-ent(cal-i) > cal-tope or fun-ent(cal-i) < cal-tope-menos
+            move 1 to cal-gran
+        end-if
     end-perform
     move fn-a(fn-i) to cod-i
-    perform until cod-i > fn-b(fn-i)
+    perform until cod-i > fn-b(fn-i) or cal-gran = 1
         evaluate true
             when cal-n < 10  move 10 to cal-n
             when cal-n > 200 move 200 to cal-n
@@ -936,6 +954,8 @@ evaluar-calculadora.
                 end-if
             when 9
                 perform rotar-cal
+            when 41
+                move 1 to cal-gran
             when other
                 move cod-op(cod-i) to cal-op
                 if cal-op < 23
@@ -946,9 +966,16 @@ evaluar-calculadora.
                     perform operar-dos
                 end-if
                 move cal-r to cal(cal-n)
+                if cal-r > cal-tope or cal-r < cal-tope-menos
+                    move 1 to cal-gran
+                end-if
         end-evaluate
         add 1 to cod-i
     end-perform
+    if cal-gran = 1
+        perform evaluar-con-reales
+        exit paragraph
+    end-if
     perform varying cal-i from fun-sal-n by -1 until cal-i < 1
         move 0 to fun-sal(cal-i)
         if cal-n > 10
@@ -1142,8 +1169,14 @@ operar-dos.
         when 24
             set cal-r-p to address of en-nada(cal-a - cal-b + 1)
         when 25
+            set cal-m-p to address of en-nada((cal-a / 1000000000)
+                * (cal-b / 1000000000) + 1)
+            if cal-m > 2000000000 or cal-m < -2000000000
+                move 1 to cal-gran
+            end-if
             perform multiplicar-cal
         when 26
+            perform mirar-si-divide
             perform dividir-cal
         when 27
             if cal-b = 0
@@ -1162,8 +1195,16 @@ operar-dos.
         when 29
             move cal-a to nat-x
             move cal-b to nat-e
-            perform nat-potencia
-            move nat-y to cal-r
+            if cal-b > 1000000000000 or cal-b < -1000000000000
+                move 1 to cal-gran
+            else
+                perform nat-potencia
+                move nat-y to cal-r
+                if cal-r >= 485165195000000000
+                        or cal-r <= -485165195000000000
+                    move 1 to cal-gran
+                end-if
+            end-if
         when 30
             perform arco-tangente
         when 31
@@ -1177,6 +1218,16 @@ operar-dos.
                 b-xor (cal-b / 1000000000)) * 1000000000 + 1)
         when 40
             if cal-b >= 0
+                if cal-b > 30000000000
+                    move 1 to cal-gran
+                    exit paragraph
+                end-if
+                compute cal-m = 2000000000 / 2 ** (cal-b / 1000000000)
+                if cal-a / 1000000000 > cal-m
+                        or cal-a / 1000000000 < - cal-m
+                    move 1 to cal-gran
+                    exit paragraph
+                end-if
                 compute cal-r = cal-a * 2 ** (cal-b / 1000000000)
             else
                 compute cal-r = function integer(cal-a / 1000000000
@@ -1192,6 +1243,311 @@ operar-dos.
                 when cal-op = 38 and cal-a = cal-b
                 when cal-op = 39 and cal-a not = cal-b
                     move 1000000000 to cal-r
+            end-evaluate
+    end-evaluate.
+
+*> Lo que no cabe al dividir: el resultado o el paso intermedio.
+mirar-si-divide.
+    if cal-b = 0
+        exit paragraph
+    end-if
+    if cal-b < 9000000000 and cal-b > -9000000000
+        set cal-m-p to address of en-nada(cal-a / cal-b + 1)
+        if cal-m > 2000000000 or cal-m < -2000000000
+            move 1 to cal-gran
+        end-if
+    else
+        if cal-a > cal-medio or cal-a < cal-medio-menos
+            move 1 to cal-gran
+        end-if
+    end-if.
+
+*> Lo mismo que evaluar-calculadora, mas despacio y sin tope.
+evaluar-con-reales.
+    move low-values to cal-fondo
+    move 10 to cal-n
+    perform varying cal-i from 1 by 1 until cal-i > fn-ent(fn-i)
+        add 1 to cal-n
+        compute cal-real(cal-n) = fun-ent(cal-i) / 1000000000
+    end-perform
+    move fn-a(fn-i) to cod-i
+    perform until cod-i > fn-b(fn-i)
+        evaluate true
+            when cal-n < 10  move 10 to cal-n
+            when cal-n > 200 move 200 to cal-n
+        end-evaluate
+        move cal-real(cal-n) to real-b
+        evaluate cod-op(cod-i)
+            when 1
+                add 1 to cal-n
+                compute cal-real(cal-n) = cod-valor(cod-i) / 1000000000
+            when 41
+                add 1 to cal-n
+                move cod-real(cod-i) to cal-real(cal-n)
+            when 2
+                subtract 1 from cal-n
+                if real-b = 0
+                    compute cod-i = cod-salto(cod-i) - 1
+                end-if
+            when 3
+                compute cod-i = cod-salto(cod-i) - 1
+            when 4
+                subtract 1 from cal-n
+            when 5
+                add 1 to cal-n
+                move real-b to cal-real(cal-n)
+            when 6
+                move cal-real(cal-n - 1) to cal-real(cal-n)
+                move real-b to cal-real(cal-n - 1)
+            when 7
+                perform real-a-entero
+                perform copiar-cal
+            when 8
+                perform real-a-entero
+                divide cal-b by 1000000000 giving cal-cuantos
+                if cal-cuantos >= 0 and cal-cuantos < cal-n - 1
+                    set ahi-p to address of en-nada(cal-n - cal-cuantos)
+                    move cal(ahi) to cal(cal-n)
+                end-if
+            when 9
+                move cal-real(cal-n - 1) to real-b
+                perform real-a-entero
+                move cal-b to cal(cal-n - 1)
+                move cal-real(cal-n) to real-b
+                perform real-a-entero
+                perform rotar-cal
+            when other
+                move cod-op(cod-i) to cal-op
+                move 0 to real-r
+                if cal-op < 23
+                    perform operar-real
+                else
+                    subtract 1 from cal-n
+                    move cal-real(cal-n) to real-a
+                    perform operar-dos-reales
+                end-if
+                move real-r to cal-real(cal-n)
+        end-evaluate
+        add 1 to cod-i
+    end-perform
+    perform varying cal-i from fun-sal-n by -1 until cal-i < 1
+        move 0 to fun-sal(cal-i)
+        if cal-n > 10
+            move cal-real(cal-n) to real-b
+            perform real-a-entero
+            move cal-b to fun-sal(cal-i)
+            subtract 1 from cal-n
+        end-if
+    end-perform.
+
+*> real-b -> cal-b, por mil millones y sin pasarse.
+real-a-entero.
+    evaluate true
+        when real-b >= 2000000000
+            move cal-tope to cal-b
+        when real-b <= -2000000000
+            move cal-tope-menos to cal-b
+        when other
+            compute cal-b = real-b * 1000000000
+    end-evaluate.
+
+*> Lo pequeno se calcula como siempre; lo grande se reduce antes.
+operar-real.
+    if real-b < 2000000000 and real-b > -2000000000
+        perform real-a-entero
+        evaluate cal-op
+            when 10
+                compute real-r = 0 - real-b
+            when 11
+                move real-b to real-r
+                if real-b < 0
+                    compute real-r = 0 - real-b
+                end-if
+            when 22
+                if real-b = 0
+                    move 1 to real-r
+                end-if
+            when other
+                perform operar-uno
+                compute real-r = cal-r / 1000000000
+        end-evaluate
+        exit paragraph
+    end-if
+    evaluate cal-op
+        when 10
+            compute real-r = 0 - real-b
+        when 11
+            move real-b to real-r
+            if real-b < 0
+                compute real-r = 0 - real-b
+            end-if
+        when 13
+            perform parte-entera
+        when 14
+            perform parte-entera
+            perform bajar-si-pasa
+        when 15
+            perform parte-entera
+            compute real-suma = real-b - real-r
+            if real-suma > 0
+                compute real-r = real-r + 1
+            end-if
+        when 16
+            compute real-b = real-b + 0.5
+            perform parte-entera
+            perform bajar-si-pasa
+        when 17
+            if real-b > 0
+                compute real-r = real-b ** 0.5
+                    on size error move 0 to real-r
+                end-compute
+            end-if
+        when 18
+        when 19
+            move real-b to real-a
+            compute real-b = real-a / 360
+            perform parte-entera
+            compute real-b = real-a - real-r * 360
+            perform real-a-entero
+            perform operar-uno
+            compute real-r = cal-r / 1000000000
+        when 20
+        when 21
+            if real-b > 0
+                move 0 to real-suma
+                perform until real-b < 1000000000
+                    compute real-b = real-b / 1073741824
+                    compute real-suma = real-suma + 20.79441541679836
+                end-perform
+                compute nat-x = real-b * 1000000000
+                perform nat-logaritmo
+                compute real-r = nat-y / 1000000000 + real-suma
+                if cal-op = 21
+                    compute real-r = real-r * 0.4342944819032518
+                end-if
+            else
+                move -20 to real-r
+            end-if
+        when other
+            move 0 to real-r
+    end-evaluate.
+
+*> real-b sin decimales, en real-r. Pasado cierto tamano ya no tiene.
+parte-entera.
+    move real-b to real-r
+    if real-b < 9000000000000000 and real-b > -9000000000000000
+        move real-b to real-ent
+        move real-ent to real-r
+    end-if.
+
+*> Dos reales casi iguales se toman por iguales: se mira la resta.
+bajar-si-pasa.
+    compute real-suma = real-r - real-b
+    if real-suma > 0
+        compute real-r = real-r - 1
+    end-if.
+
+operar-dos-reales.
+    evaluate cal-op
+        when 23
+            compute real-r = real-a + real-b
+                on size error move 0 to real-r
+            end-compute
+        when 24
+            compute real-r = real-a - real-b
+                on size error move 0 to real-r
+            end-compute
+        when 25
+            compute real-r = real-a * real-b
+                on size error move 0 to real-r
+            end-compute
+        when 26
+            if real-b not = 0
+                compute real-r = real-a / real-b
+                    on size error move 0 to real-r
+                end-compute
+            end-if
+        when 27
+        when 28
+            if real-b not = 0
+                move real-b to real-suma
+                compute real-b = real-a / real-suma
+                    on size error move 0 to real-b
+                end-compute
+                perform parte-entera
+                if cal-op = 28
+                    compute real-r = real-a - real-r * real-suma
+                end-if
+            end-if
+        when 29
+            evaluate true
+                when real-b = 0
+                    move 1 to real-r
+                when real-a > 0
+                    compute real-r = real-a ** real-b
+                        on size error move 0 to real-r
+                    end-compute
+                when function abs(real-b) < 1000
+                    move real-b to nat-par
+                    compute real-suma = real-b - nat-par
+                    if real-suma = 0
+                        compute real-r = function abs(real-a) ** real-b
+                            on size error move 0 to real-r
+                        end-compute
+                        if function mod(nat-par 2) = 1
+                            compute real-r = 0 - real-r
+                        end-if
+                    end-if
+            end-evaluate
+        when 30
+            move function abs(real-a) to real-suma
+            if function abs(real-b) > real-suma
+                move function abs(real-b) to real-suma
+            end-if
+            if real-suma > 1000000
+                compute real-a = real-a / real-suma
+                compute real-b = real-b / real-suma
+            end-if
+            compute cal-a = real-a * 1000000000
+            compute cal-b = real-b * 1000000000
+            perform arco-tangente
+            compute real-r = cal-r / 1000000000
+        when 31
+        when 32
+        when 33
+            if function abs(real-a) < 9000000000000000000
+                    and function abs(real-b) < 9000000000000000000
+                move real-a to real-ent
+                move real-b to real-ent-b
+                evaluate cal-op
+                    when 31
+                        compute real-ent = real-ent b-and real-ent-b
+                    when 32
+                        compute real-ent = real-ent b-or real-ent-b
+                    when 33
+                        compute real-ent = real-ent b-xor real-ent-b
+                end-evaluate
+                move real-ent to real-r
+            end-if
+        when 40
+            if function abs(real-b) < 1000
+                move real-b to real-suma
+                compute real-b = real-a * 2 ** real-suma
+                    on size error move 0 to real-b
+                end-compute
+                perform parte-entera
+                perform bajar-si-pasa
+            end-if
+        when other
+            compute real-suma = real-a - real-b
+            evaluate true
+                when cal-op = 34 and real-suma > 0
+                when cal-op = 35 and real-suma >= 0
+                when cal-op = 36 and real-suma < 0
+                when cal-op = 37 and real-suma <= 0
+                when cal-op = 38 and real-suma = 0
+                when cal-op = 39 and real-suma not = 0
+                    move 1 to real-r
             end-evaluate
     end-evaluate.
 
@@ -1235,19 +1591,30 @@ arco-tangente.
 *> ------------------------------------------- Potencias sin la biblioteca
 *> nat-y = nat-x ** nat-e. Todo va por mil millones.
 nat-potencia.
+    divide nat-e by 1000000000 giving nat-par
     evaluate true
         when nat-e = 0
             move 1000000000 to nat-y
         when nat-e = 1000000000
             move nat-x to nat-y
+        when nat-x < 0 and nat-e = nat-par * 1000000000
+            subtract nat-x from 0 giving nat-x
+            perform nat-potencia-de-positivo
+            if function mod(nat-par 2) = 1
+                subtract nat-y from 0 giving nat-y
+            end-if
         when nat-x <= 0
             move 0 to nat-y
         when other
-            perform nat-logaritmo
-            set nat-y-p to address of
-                en-nada(nat-y / 1000 * (nat-e / 1000) / 1000 + 1)
-            perform nat-exponencial
+            perform nat-potencia-de-positivo
     end-evaluate.
+
+nat-potencia-de-positivo.
+
+    perform nat-logaritmo
+    set nat-y-p to address of
+        en-nada(nat-y / 1000 * (nat-e / 1000) / 1000 + 1)
+    perform nat-exponencial.
 
 nat-logaritmo.
     if nat-x <= 0

@@ -39,15 +39,17 @@ fi
 {
     echo "78  ruta-fuentes            value \"$PWD/recursos/fuentes/\"."
     echo "78  ruta-recursos           value \"$PWD/recursos/cmap/\"."
-    # Dos constantes del sistema que no valen lo mismo en todos.
+    # Lo que cambia de un sistema a otro.
     if [ "$(uname)" = Darwin ]; then
         echo "78  clave-nucleos           value 58."
         echo "78  mapa-compartido         value 4097."
         echo "78  mapa-propio             value 4098."
+        echo "78  ruta-sistema            value \"/System/Library/Fonts/Supplemental/\"."
     else
         echo "78  clave-nucleos           value 84."
         echo "78  mapa-compartido         value 33."
         echo "78  mapa-propio             value 34."
+        echo "78  ruta-sistema            value \" \"."
     fi
 } > build/copias/rutas.cpy
 opciones=(-free -x -O2 -fnotrunc -I src -I build/copias ${enlace[@]+"${enlace[@]}"})

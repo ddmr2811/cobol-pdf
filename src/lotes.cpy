@@ -11,6 +11,10 @@ preparar-lote.
             or fn-b(fn-i) - fn-a(fn-i) < lote-minimo
         exit paragraph
     end-if
+    perform probar-si-cabe
+    if cal-gran = 1
+        exit paragraph
+    end-if
     if ins-puntero = null
         compute punto = max-ins * 48
         allocate punto characters returning ins-puntero
@@ -32,6 +36,29 @@ preparar-lote.
         perform cerrar-bloques
         perform apuntar-salidas
     end-if.
+
+*> Los registros llegan a 2 ** 31. Se prueba el programa en una cuadricula del
+*> dominio: si alguna cuenta pasa, no va por lotes.
+probar-si-cabe.
+    compute lot-k = 600000 / (fn-b(fn-i) - fn-a(fn-i) + 1)
+    move 6 to lot-j
+    perform until lot-j < 3 or lot-j * lot-j <= lot-k
+        subtract 1 from lot-j
+    end-perform
+    move fn-sal(fn-i) to fun-sal-n
+    compute lot-i = fn-dom(fn-i) - 1
+    move 0 to cal-gran
+    perform varying probar-y from 0 by 1
+            until probar-y >= lot-j or cal-gran = 1
+        perform varying probar-x from 0 by 1
+                until probar-x >= lot-j or cal-gran = 1
+            compute fun-ent(1) = fnum(lot-i + 1) + (fnum(lot-i + 2)
+                - fnum(lot-i + 1)) * probar-x / (lot-j - 1)
+            compute fun-ent(2) = fnum(lot-i + 3) + (fnum(lot-i + 4)
+                - fnum(lot-i + 3)) * probar-y / (lot-j - 1)
+            perform evaluar-calculadora
+        end-perform
+    end-perform.
 
 apuntar-salidas.
     move fn-sal(fn-i) to lote-sal-n

@@ -28,6 +28,11 @@
 01  gi-i                    binary-long.
 01  gi-ocupados.
     05 gi-ocupado           binary-long occurs 12.
+*> Lo que se le pasa a poll: que tuberia y si tiene algo que leer.
+01  gi-aviso.
+    05 gi-aviso-de          binary-long.
+    05 gi-aviso-que         binary-short.
+    05 gi-aviso-hay         binary-short.
 01  gi-hijos.
     05 gi-hijo              binary-long occurs 8.
 *> Dos tuberias: trozos por hacer y trozos hechos. Un octeto por trozo.

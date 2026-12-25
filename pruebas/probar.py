@@ -207,7 +207,7 @@ def es_tiempo(valor):
     return isinstance(valor, float) and 0 <= valor < 20
 
 
-MOTOR_JSON = {"paso": "motor", "nombre": "COBOL PDF", "version": "0.6.1"}
+MOTOR_JSON = {"paso": "motor", "nombre": "COBOL PDF", "version": "0.6.2"}
 
 
 def comprobar_dibujo(nombre, pdf, lado, puntos, imagen, margen=0, pagina=1, paginas=1, aviso=""):
@@ -700,6 +700,76 @@ def comprobar_bucles():
     anotar("bucles", bien, "formulario y motivo que se usan a si mismos")
 
 
+def comprobar_detalles(colores):
+    """Casos sueltos: listas de modos, contenidos en miles de trozos, cuentas enormes, tintas y fuentes."""
+    rojo = desde_mapa("RRRR " * 4, colores)
+    comprobar_dibujo("lista_de_mezclas", pdf_con_recursos(
+        b"0 0 1 rg 0 0 4 4 re f /A gs 1 0 0 rg 0 0 4 4 re f", b"[0 0 4 4]",
+        b"/ExtGState<</A<</BM[/Inventado/Multiply/Normal]>>>>"), 4, [4, 4],
+        desde_mapa("NNNN " * 4, colores))
+
+    trozos = crear_pdf({
+        1: b"<</Type/Catalog/Pages 2 0 R>>",
+        2: b"<</Type/Pages/Kids[3 0 R]/Count 1>>",
+        3: b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 4 4]/Resources<<>>/Contents["
+           + b"4 0 R " * 6000 + b"5 0 R]>>",
+        4: stream(b"0 g"),
+        5: stream(b"1 0 0 rg 0 0 4 4 re f"),
+    })
+    comprobar_dibujo("miles_de_trozos", trozos, 4, [4, 4], rojo)
+
+    for nombre, cuenta in (("cuenta_enorme", b"{100000 mul 100000 mul 10000000000 div 0 0}"),
+                           ("potencia_negativa", b"{pop -2 3 exp -8 div 0 0}")):
+        comprobar_dibujo(nombre, pdf_con_recursos(
+            b"/T cs 1 scn 0 0 4 4 re f", b"[0 0 4 4]",
+            b"/ColorSpace<</T[/Separation/Tinta/DeviceRGB 5 0 R]>>",
+            otros={5: stream(cuenta, b"/FunctionType 4/Domain[0 1]/Range[0 1 0 1 0 1]")}),
+            4, [4, 4], rojo, 1)
+
+    # El cian al 60 % no es la media entre papel y tinta: impreso queda mas oscuro.
+    cian = desde_mapa("CCCC " * 4, {"C": (66, 200, 244)})
+    comprobar_dibujo("tinta_a_medias", pdf_simple(b".6 0 0 0 k 0 0 4 4 re f", b"[0 0 4 4]"),
+                     4, [4, 4], cian, 3)
+    comprobar_dibujo("imagen_de_tintas", pdf_con_imagen(
+        bytes([153, 0, 0, 0]) * 16, 4, 4, b"/ColorSpace/DeviceCMYK/BitsPerComponent 8"),
+        4, [4, 4], cian, 3)
+
+    comprobar_dibujo("recorte_a_medias", pdf_con_recursos(
+        b"/F Do 0 0 1 rg 0 0 1 1 re f 1 0 0 rg 0 0 4 4 re f", b"[0 0 4 4]", b"/XObject<</F 5 0 R>>",
+        otros={5: stream(b"q Q W", b"/Subtype/Form/BBox[0 0 4 4]")}), 4, [4, 4], rojo)
+    comprobar_dibujo("degradado_con_dos_entradas", pdf_con_recursos(
+        b"/S sh", b"[0 0 4 4]", b"/Shading<</S 5 0 R>>", otros={
+            5: b"<</ShadingType 2/ColorSpace/DeviceRGB/Coords[0 0 4 0]/Function 6 0 R>>",
+            6: stream(b"{0}", b"/FunctionType 4/Domain[0 1 0 1]/Range[0 1 0 1 0 1]")}),
+        4, [4, 4], desde_mapa(".... " * 4, colores), aviso="entradas")
+
+    # Una funcion por color: se miran las entradas de todas, y de nada mas.
+    una = b"<</FunctionType 2/Domain[1 2]/C0[%d]/C1[%d]/N 1>>"
+    dos = b"<</FunctionType 2/Domain[0 1 0 1]/C0[1]/C1[1]/N 1>>"
+    for nombre, primera, mapa, aviso in (("lista_de_funciones", una % (1, 1), "RRRR ", ""),
+                                         ("lista_con_dos_entradas", dos, ".... ", "entradas")):
+        comprobar_dibujo(nombre, pdf_con_recursos(
+            b"/S sh", b"[0 0 4 4]", b"/Shading<</S 5 0 R>>", otros={
+                5: b"<</ShadingType 2/ColorSpace/DeviceRGB/Coords[0 0 4 0]/Domain[1 2]/Function["
+                   + primera + (una % (0, 0)) * 2 + b"]>>"}),
+            4, [4, 4], desde_mapa(mapa * 4, colores), aviso=aviso)
+
+    # La fuente del sistema gana a la parecida solo si se llama como pide el PDF.
+    carpeta = SALIDA / "sistema"
+    carpeta.mkdir(exist_ok=True)
+    fuentes = RAIZ / "recursos" / "fuentes" / "liberation"
+    shutil.copy(fuentes / "LiberationMono-Bold.ttf", carpeta / "Arial Bold.ttf")
+    vistas = []
+    for nombre, sistema in ((b"Arial,Bold", "/no/existe/"), (b"Arial,Bold", f"{carpeta}/"),
+                            (b"Helvetica-Bold", f"{carpeta}/")):
+        pdf = pdf_con_recursos(b"BT /F 20 Tf 2 5 Td (WiW) Tj ET", b"[0 0 60 24]",
+                               b"/Font<</F<</Type/Font/Subtype/TrueType/BaseFont/" + nombre + b">>>>")
+        proceso, _, ppm = ejecutar("fuente_del_sistema", pdf, 60, entorno={"COBOLPDF_SISTEMA": sistema})
+        vistas.append(ppm.read_bytes() if ppm.exists() and not proceso.stderr else None)
+    anotar("fuente_del_sistema", None not in vistas and vistas[0] != vistas[1] and vistas[0] == vistas[2],
+           "solo la usa quien la pide por su nombre")
+
+
 def main():
     shutil.rmtree(SALIDA, ignore_errors=True)
     SALIDA.mkdir(parents=True)
@@ -831,6 +901,7 @@ def main():
     comprobar_reparto()
     comprobar_repetido()
     comprobar_bucles()
+    comprobar_detalles(colores)
 
     comprimido = zlib.compress(dibujo + b" " * 9000)
     comprobar_dibujo("flate_sin_final", pdf_simple(comprimido[:-12], caja, flate), 40,

@@ -211,8 +211,28 @@ despedir-obreros.
         perform fallo-sistema
     end-if.
 
-*> Espera un trozo hecho, recoge sus sumas y deja libre su hueco.
+*> Espera un trozo hecho, recoge sus sumas y deja libre su hueco. Si un obrero
+*> muere, su trozo no llega nunca: cada segundo se mira si siguen todos.
 esperar-trozo.
+    move gi-hecho-lee to gi-aviso-de
+    move 1 to gi-aviso-que
+    move 0 to gi-i
+    perform until gi-i not = 0
+        call "poll" using by reference gi-aviso by value uno-largo
+            by value 1000 returning gi-i
+        if gi-i = 0
+            perform varying gi-obrero from 1 by 1
+                    until gi-obrero > gi-obreros
+                move 0 to estado-hijo
+                call "waitpid" using by value gi-hijo(gi-obrero)
+                    by reference estado-hijo by value 1 returning proceso
+                if proceso not = 0
+                    move "el dibujo no ha terminado" to fallo-detalle
+                    perform fallo-sistema
+                end-if
+            end-perform
+        end-if
+    end-perform
     move 0 to gi-hueco
     call "read" using by value gi-hecho-lee by reference gi-hueco
         by value uno-largo returning gi-leidos

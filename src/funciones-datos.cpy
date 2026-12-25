@@ -25,6 +25,7 @@
 01  ordenes                 based.
     05 una-orden            occurs 3000000.
        10 cod-valor         binary-double.
+       10 cod-real redefines cod-valor      comp-2.
        10 cod-op            binary-long.
        10 cod-salto         binary-long.
 01  fn-i                    binary-long.
@@ -92,6 +93,22 @@
     05 cal                  binary-double occurs 300.
 01  cal-pila-partes redefines cal-pila.
     05 cal-fondo            pic x(80).
+01  cal-pila-reales redefines cal-pila.
+    05 cal-real             comp-2 occurs 300.
+*> 1 si alguna cuenta se sale de lo que cabe por mil millones.
+01  cal-gran                binary-long value 0.
+01  cal-tope                binary-double value 2000000000000000000.
+01  cal-tope-menos          binary-double value -2000000000000000000.
+01  cal-medio               binary-double value 9000000000000000.
+01  cal-medio-menos         binary-double value -9000000000000000.
+01  cal-m                   binary-double.
+01  cal-m-p redefines cal-m                 usage pointer.
+01  real-a                  comp-2.
+01  real-b                  comp-2.
+01  real-r                  comp-2.
+01  real-suma               comp-2.
+01  real-ent                binary-double.
+01  real-ent-b              binary-double.
 01  cal-copia.
     05 cal-c                binary-double occurs 300.
 01  cal-n                   binary-long.
@@ -130,6 +147,7 @@
 01  nat-k                   binary-double.
 01  nat-k-p redefines nat-k                 usage pointer.
 01  nat-i                   binary-long.
+01  nat-par                 binary-double.
 01  nat-e                   binary-double.
 01  raiz-de                 binary-double.
 01  raiz-de-p redefines raiz-de             usage pointer.
@@ -192,25 +210,14 @@
 01  gama-i redefines gama-i-64              binary-long.
 01  compo-p                 usage pointer.
 01  compo-num redefines compo-p             binary-double.
-*> Color impreso de las 16 combinaciones de tintas solidas (C, M, Y, K).
-*> Entre ellas se mezcla segun la parte de papel que cubre cada una.
-01  tintas-texto.
-    05 pic x(52) value "0000255255255000103403103100102552410000011027025000".
-    05 pic x(52) value "0100236000139010103500000001102370280360111034000000".
-    05 pic x(52) value "1000000173239100100001403510100001650801011000018000".
-    05 pic x(52) value "1100046048146110100000000111100540540571111000000000".
-01  redefines tintas-texto.
-    05 filler               occurs 16.
-       10 filler            pic 9(4).
-       10 tinta-color       pic 9(3) occurs 3.
-01  tintas-listas           binary-long value 0.
-01  tintas-binario.
-    05 filler               occurs 16.
-       10 tinta-bin         binary-double occurs 3.
+copy "tintas-datos.cpy".
 01  tinta                   binary-long.
 01  tinta-partes.
     05 filler               occurs 4.
        10 tinta-parte       binary-double occurs 2.
+       10 tinta-salto       binary-long.
+01  tinta-celda             binary-long.
+01  tinta-base              binary-long.
 01  tinta-peso              binary-double.
 01  tinta-peso-p redefines tinta-peso       usage pointer.
 01  tinta-r                 binary-double.

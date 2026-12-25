@@ -24,6 +24,14 @@ empezar-reparto.
         move arg-valor to nucleos
     end-if
     move spaces to arg-texto
+    accept arg-texto from environment "COBOLPDF_SISTEMA"
+        on exception
+            move spaces to arg-texto
+    end-accept
+    if arg-texto not = spaces
+        move arg-texto to directorio-sistema
+    end-if
+    move spaces to arg-texto
     accept arg-texto from environment "COBOLPDF_FINO"
         on exception
             move spaces to arg-texto

@@ -250,9 +250,11 @@ copy "jbig2-datos.cpy".
 01  recursos-pos            binary-double value 0.
 01  recursos-padre          binary-double value 0.
 *> Trozos de /Contents ya descomprimidos
-01  trozos.
-    05 trozo-n              binary-long.
-    05 un-trozo             occurs 5000.
+78  max-trozos              value 2000000.
+01  trozo-n                 binary-long.
+01  trozos-puntero          usage pointer value null.
+01  trozos                  based.
+    05 un-trozo             occurs 2000000.
        10 trozo-ini         binary-double.
        10 trozo-fin         binary-double.
 01  trozo-i                 binary-long.
@@ -564,6 +566,7 @@ copy "jbig2-datos.cpy".
        10 lla-texto         pic x(48).
        10 lla-marca         binary-long.
        10 lla-oculto        binary-long.
+       10 lla-pendiente     binary-long.
        10 lla-extra         pic x(128).
 
 *> Operadores

@@ -939,7 +939,8 @@ entrar-llamada.
     move matriz-texto to lla-texto(llamada-n)
     move marca-n to lla-marca(llamada-n)
     move oculto-desde to lla-oculto(llamada-n)
-    move 0 to marca-n oculto-desde
+    move recorte-pendiente to lla-pendiente(llamada-n)
+    move 0 to marca-n oculto-desde recorte-pendiente
     perform guardar-ruta
     move eg-n to eg-base.
 
@@ -955,6 +956,7 @@ salir-llamada.
     move lla-texto(llamada-n) to matriz-texto
     move lla-marca(llamada-n) to marca-n
     move lla-oculto(llamada-n) to oculto-desde
+    move lla-pendiente(llamada-n) to recorte-pendiente
     perform reponer-ruta
     subtract 1 from llamada-n.
 

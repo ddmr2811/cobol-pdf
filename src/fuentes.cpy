@@ -617,6 +617,15 @@ probar-simbolo-propio.
 *> El PDF no trae las letras: se toma una fuente libre parecida.
 cargar-sustituta.
     move function lower-case(fuente-base) to letra-minuscula
+    perform buscar-en-sistema
+    if rec-ini > 0
+        move rec-ini to fu-ini(fu)
+        move rec-fin to fu-fin(fu)
+        move 1 to fu-sustituta(fu)
+        perform abrir-truetype
+        perform anchos-de-sustituta
+        exit paragraph
+    end-if
     move 0 to es-negrita es-cursiva tab-i
     inspect letra-minuscula tallying tab-i for all "bold" all "black"
         all "heavy" all "demi"
@@ -708,6 +717,89 @@ cargar-sustituta.
         perform abrir-truetype
         perform anchos-de-sustituta
     end-if.
+
+*> Si el sistema tiene la fuente que pide el PDF, vale mas que una parecida.
+*> letra-minuscula -> rec-ini, que es 0 si no esta.
+buscar-en-sistema.
+    move 0 to rec-ini es-negrita es-cursiva sis-n
+    if directorio-sistema = spaces
+        exit paragraph
+    end-if
+    if fu-compuesta(fu) = 1
+        perform mirar-si-oriental
+        if letra-oriental = 1
+            exit paragraph
+        end-if
+    end-if
+    move spaces to sis-familia sis-fichero
+    move 1 to sis-i
+    perform until sis-i > 100
+        evaluate true
+            when letra-minuscula(sis-i:4) = "bold"
+                move 1 to es-negrita
+                add 4 to sis-i
+            when letra-minuscula(sis-i:6) = "italic"
+                move 1 to es-cursiva
+                add 6 to sis-i
+            when letra-minuscula(sis-i:7) = "oblique"
+                move 1 to es-cursiva
+                add 7 to sis-i
+            when letra-minuscula(sis-i:7) = "regular"
+                add 7 to sis-i
+            when letra-minuscula(sis-i:2) = "ps"
+            when letra-minuscula(sis-i:2) = "mt"
+                add 2 to sis-i
+            when letra-minuscula(sis-i:1) = space or "-" or ","
+                add 1 to sis-i
+            when other
+                if sis-n < 40
+                    add 1 to sis-n
+                    move letra-minuscula(sis-i:1) to sis-familia(sis-n:1)
+                end-if
+                add 1 to sis-i
+        end-evaluate
+    end-perform
+    evaluate sis-familia
+        when "arial"
+            move "Arial" to sis-fichero
+        when "arialnarrow"
+            move "Arial Narrow" to sis-fichero
+        when "timesnewroman"
+            move "Times New Roman" to sis-fichero
+        when "couriernew"
+            move "Courier New" to sis-fichero
+        when "georgia"
+            move "Georgia" to sis-fichero
+        when "verdana"
+            move "Verdana" to sis-fichero
+        when "trebuchetms"
+            move "Trebuchet MS" to sis-fichero
+        when "tahoma"
+            move "Tahoma" to sis-fichero
+        when "comicsansms"
+            move "Comic Sans MS" to sis-fichero
+        when "impact"
+            move "Impact" to sis-fichero
+        when "arialblack"
+            move "Arial Black" to sis-fichero
+        when other
+            exit paragraph
+    end-evaluate
+    move spaces to sustituta-ruta
+    move 1 to sis-n
+    string function trim(directorio-sistema) function trim(sis-fichero)
+        delimited by size into sustituta-ruta with pointer sis-n
+    if es-negrita = 1
+        string " Bold" delimited by size
+            into sustituta-ruta with pointer sis-n
+    end-if
+    if es-cursiva = 1
+        string " Italic" delimited by size
+            into sustituta-ruta with pointer sis-n
+    end-if
+    string ".ttf" delimited by size
+        into sustituta-ruta with pointer sis-n
+    perform leer-recurso.
 
 *> Las fuentes de URW son las que mas se parecen a las basicas de PDF, pero
 *> traen menos letras. Si falta alguna de la codificacion, no valen.
@@ -1260,7 +1352,7 @@ unicode-sin-tabla.
                 compute gid-de-cid(fu codigo + 1) = codigo + 31
             end-perform
         when tab-i > 0
-            perform varying tab-i from 1 by 1 until tab-i > 125
+            perform varying tab-i from 1 by 1 until tab-i > 115
                 move calibri-letra(tab-i) to codigo
                 move calibri-uni(tab-i) to gid-de-cid(fu codigo + 1)
             end-perform

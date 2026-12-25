@@ -530,6 +530,12 @@ copy "nombres.cpy".
        10 nof-padre         binary-double.
        10 nof-nombre        pic x(128).
 01  directorio-fuentes      pic x(1000) value ruta-fuentes.
+*> Donde guarda el sistema sus fuentes, si se sabe, y la que se busca alli.
+01  directorio-sistema      pic x(1000) value ruta-sistema.
+01  sis-familia             pic x(40).
+01  sis-fichero             pic x(40).
+01  sis-i                   binary-long.
+01  sis-n                   binary-long.
 01  sustituta-nombre        pic x(40).
 01  sustituta-estilo        pic x(12).
 01  sustituta-urw           pic x(40).

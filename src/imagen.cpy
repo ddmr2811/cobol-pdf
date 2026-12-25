@@ -892,7 +892,7 @@ acotar-canal.
         subtract ca-r from 255 giving ca-r
     end-if.
 
-*> CMYK. Las 16 esquinas se resumen en 8 por cada valor de negro.
+*> CMYK. Cada valor de negro deja una tabla de 9 x 9 x 9 con las otras tres.
 color-de-tintas.
     if tintas-hechas = 0
         perform preparar-tintas
@@ -906,28 +906,48 @@ color-de-tintas.
             move tx(ca-p) to ca-v
             move dec-octeto(1 ca-v + 1) to ca-v
             move tin-peso(ca-v + 1) to tin-c
+            move tin-celda(ca-v + 1) to tin-n
             move tx(ca-p + 1) to ca-v
             move dec-octeto(2 ca-v + 1) to ca-v
             move tin-peso(ca-v + 1) to tin-m
+            set tin-n-p to address of
+                en-nada(tin-n + tin-por-9(ca-v + 1) + 1)
             move tx(ca-p + 2) to ca-v
             move dec-octeto(3 ca-v + 1) to ca-v
             move tin-peso(ca-v + 1) to tin-y
+            set tin-n-p to address of
+                en-nada(tin-n + tin-por-81(ca-v + 1) + 1)
+            set tin-v-p(1) to address of en-nada(tin-n + 2)
+            set tin-v-p(2) to address of en-nada(tin-n + 3)
+            set tin-v-p(3) to address of en-nada(tin-n + 11)
+            set tin-v-p(4) to address of en-nada(tin-n + 12)
+            set tin-v-p(5) to address of en-nada(tin-n + 83)
+            set tin-v-p(6) to address of en-nada(tin-n + 84)
+            set tin-v-p(7) to address of en-nada(tin-n + 92)
+            set tin-v-p(8) to address of en-nada(tin-n + 93)
             move tx(ca-p + 3) to ca-v
             move dec-octeto(4 ca-v + 1) to tin-k
             add 1 to tin-k
+            if tin-lista(tin-k) = 0
+                perform preparar-negro
+            end-if
             perform varying ca-i from 1 by 1 until ca-i > 3
                 set tin-a-p to address of en-nada(
-                    tin-q(tin-k 1 ca-i) * 256 + (tin-q(tin-k 2 ca-i) -
-                    tin-q(tin-k 1 ca-i)) * tin-c + 1)
+                    tin-q(tin-k tin-v(1) ca-i) * 256
+                    + (tin-q(tin-k tin-v(2) ca-i)
+                    - tin-q(tin-k tin-v(1) ca-i)) * tin-c + 1)
                 set tin-b-p to address of en-nada(
-                    tin-q(tin-k 3 ca-i) * 256 + (tin-q(tin-k 4 ca-i) -
-                    tin-q(tin-k 3 ca-i)) * tin-c + 1)
+                    tin-q(tin-k tin-v(3) ca-i) * 256
+                    + (tin-q(tin-k tin-v(4) ca-i)
+                    - tin-q(tin-k tin-v(3) ca-i)) * tin-c + 1)
                 set tin-d-p to address of en-nada(
-                    tin-q(tin-k 5 ca-i) * 256 + (tin-q(tin-k 6 ca-i) -
-                    tin-q(tin-k 5 ca-i)) * tin-c + 1)
+                    tin-q(tin-k tin-v(5) ca-i) * 256
+                    + (tin-q(tin-k tin-v(6) ca-i)
+                    - tin-q(tin-k tin-v(5) ca-i)) * tin-c + 1)
                 set tin-e-p to address of en-nada(
-                    tin-q(tin-k 7 ca-i) * 256 + (tin-q(tin-k 8 ca-i) -
-                    tin-q(tin-k 7 ca-i)) * tin-c + 1)
+                    tin-q(tin-k tin-v(7) ca-i) * 256
+                    + (tin-q(tin-k tin-v(8) ca-i)
+                    - tin-q(tin-k tin-v(7) ca-i)) * tin-c + 1)
                 set tin-a-p to address of
                     en-nada(tin-a * 256 + (tin-b - tin-a) * tin-m + 1)
                 set tin-d-p to address of
@@ -945,23 +965,37 @@ color-de-tintas.
 
 preparar-tintas.
     move 1 to tintas-hechas
+    move 2239488 to punto
+    call "malloc" using by value punto returning tin-puntero
+    set address of tin-tabla to tin-puntero
     perform varying ca-j from 0 by 1 until ca-j > 255
-        compute tin-peso(ca-j + 1) rounded = ca-j * 256 / 255
-        perform varying tin-c from 0 by 1 until tin-c > 7
-            initialize componentes
-            divide tin-c by 2 giving ca-v remainder ca-v2
-            divide ca-v by 2 giving ca-v remainder ca-v3
-            compute compo(1) = ca-v2 * 1000000000
-            compute compo(2) = ca-v3 * 1000000000
-            compute compo(3) = ca-v * 1000000000
-            compute compo(4) = ca-j * 1000000000 / 255
-            perform cmyk-a-rgb
-            compute tin-q(ca-j + 1 tin-c + 1 1) = tinta-r * 256
-                / 1000000000
-            compute tin-q(ca-j + 1 tin-c + 1 2) = tinta-g * 256
-                / 1000000000
-            compute tin-q(ca-j + 1 tin-c + 1 3) = tinta-b * 256
-                / 1000000000
+        divide ca-j by 32 giving tin-celda(ca-j + 1)
+        if ca-j * 8 < tin-celda(ca-j + 1) * 255
+            subtract 1 from tin-celda(ca-j + 1)
+        end-if
+        if ca-j * 8 >= tin-celda(ca-j + 1) * 255 + 255
+            add 1 to tin-celda(ca-j + 1)
+        end-if
+        if tin-celda(ca-j + 1) > 7
+            move 7 to tin-celda(ca-j + 1)
+        end-if
+        compute tin-peso(ca-j + 1) rounded =
+            (ca-j * 8 / 255 - tin-celda(ca-j + 1)) * 256
+        multiply tin-celda(ca-j + 1) by 9 giving tin-por-9(ca-j + 1)
+        multiply tin-celda(ca-j + 1) by 81 giving tin-por-81(ca-j + 1)
+        move 0 to tin-lista(ca-j + 1)
+    end-perform.
+
+*> La tabla del negro tin-k, la primera vez que sale.
+preparar-negro.
+    move 1 to tin-lista(tin-k)
+    compute tin-bajo = tin-celda(tin-k) * 729
+    perform varying ca-j from 1 by 1 until ca-j > 729
+        perform varying ca-i from 1 by 1 until ca-i > 3
+            compute tin-q(tin-k ca-j ca-i) =
+                tinta-oct(tin-bajo + ca-j ca-i) * 256
+                + (tinta-oct(tin-bajo + 729 + ca-j ca-i)
+                - tinta-oct(tin-bajo + ca-j ca-i)) * tin-peso(tin-k)
         end-perform
     end-perform.
 

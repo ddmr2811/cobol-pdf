@@ -103,6 +103,8 @@
 *> sim-k. sim-t: 1 numero, 2 entero, 3 condicion.
 01  lote-fn                 binary-long value 0.
 01  lote-vale               binary-long value 0.
+01  probar-x                binary-long.
+01  probar-y                binary-long.
 01  sim-n                   binary-long.
 01  pila-sim.
     05 sim                  occurs 100.
