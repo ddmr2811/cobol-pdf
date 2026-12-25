@@ -327,6 +327,7 @@ dibujar-franja.
     end-perform
     perform volver-al-comienzo
     move 1 to apl-por-franjas
+    move llamada-n to apl-llamada
     perform varying fr-s from 1 by 1 until fr-s > fr-tramos
         move fr-cab(fr-s fr-b) to fr-e
         perform until fr-e = 0

@@ -30,7 +30,7 @@ principal.
     perform leer-reloj
     move ahora to inicio
     perform leer-argumentos
-    display '{"paso":"motor","nombre":"COBOL PDF","version":"0.6.0"}'
+    display '{"paso":"motor","nombre":"COBOL PDF","version":"0.6.1"}'
     perform vaciar-salida
     move "abrir" to fase
     perform preparar-tablas

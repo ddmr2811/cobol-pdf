@@ -207,7 +207,7 @@ def es_tiempo(valor):
     return isinstance(valor, float) and 0 <= valor < 20
 
 
-MOTOR_JSON = {"paso": "motor", "nombre": "COBOL PDF", "version": "0.6.0"}
+MOTOR_JSON = {"paso": "motor", "nombre": "COBOL PDF", "version": "0.6.1"}
 
 
 def comprobar_dibujo(nombre, pdf, lado, puntos, imagen, margen=0, pagina=1, paginas=1, aviso=""):
@@ -636,6 +636,40 @@ def comprobar_repetido():
         dibujos.append(ppm.read_bytes() if proceso.returncode == 0 else b"")
     mayor = diferencia(*dibujos)
     anotar("recortes_encadenados", mayor <= 1 and len(set(dibujos[0][15:])) > 3, f"diferencia maxima {mayor}")
+
+    # Lo aplazado se pinta antes de un degradado, y al acabar un formulario aunque se dibuje por franjas.
+    def encajados(relleno):
+        return b"".join(
+            b"%d %d m %d %d l %d 50 l 50 50 l 50 %d l %d %d l h W n %.2f %.2f %.2f rg " % (
+                paso, paso, 100 - paso, paso, 100 - paso, 100 - paso, paso, 100 - paso,
+                paso % 3 / 2, paso % 5 / 4, paso % 7 / 6) + relleno + b"\n" for paso in range(12))
+
+    rellenos = (b"-9 -9 200 200 re f", b"-9 -9 m 90 -20 l 200 -9 l 200 200 l 90 220 l -9 200 l f")
+    degradado = (b"/Pattern<</P<</PatternType 2/Shading<</ShadingType 2/ColorSpace/DeviceRGB/Coords[0 0 100 0]"
+                 b"/Extend[true true]/Function<</FunctionType 2/Domain[0 1]/C0[1 0 0]/C1[0 0 1]/N 1>>>>>>>>")
+    puntos = b"".join(b"q 1 0 0 rg %d %d 3 3 re f Q\n" % (paso % 97, paso * 7 % 97) for paso in range(20000))
+    dibujos = []
+    for relleno in rellenos:
+        proceso, _, ppm = ejecutar("aplazado_degradado", pdf_con_recursos(
+            encajados(relleno) + b"/Pattern cs /P scn 0 0 100 100 re f", b"[0 0 100 100]", degradado), 200)
+        dibujos.append(ppm.read_bytes() if proceso.returncode == 0 else b"")
+    mayor = diferencia(*dibujos)
+    anotar("aplazado_degradado", mayor <= 1 and len(set(dibujos[0][15:])) > 50, f"diferencia maxima {mayor}")
+    dibujos = []
+    for relleno in rellenos:
+        proceso, _, ppm = ejecutar("aplazado_formulario", pdf_con_recursos(
+            puntos + b"/F Do\n0 0 1 rg 0 0 100 30 re f\n", b"[0 0 100 100]", b"/XObject<</F 5 0 R>>",
+            otros={5: stream(encajados(relleno), b"/Type/XObject/Subtype/Form/BBox[0 0 100 100]")}), 200,
+            entorno={"COBOLPDF_NUCLEOS": "4", "COBOLPDF_FRANJAS_MIN": "100000"})
+        dibujos.append(ppm.read_bytes() if proceso.returncode == 0 else b"")
+    mayor = diferencia(*dibujos)
+    anotar("aplazado_formulario", mayor <= 1 and len(set(dibujos[0][15:])) > 3, f"diferencia maxima {mayor}")
+
+    # Una paleta que dice tener mas colores, o menos, de los posibles.
+    for nombre, ultimo in (("paleta_enorme", b"2147483647"), ("paleta_negativa", b"-2147483648")):
+        proceso, _, ppm = ejecutar(nombre, pdf_con_imagen(
+            bytes(4), 2, 2, b"/BitsPerComponent 8/ColorSpace[/Indexed/DeviceRGB " + ultimo + b"<FF0000>]"), 8)
+        anotar(nombre, proceso.returncode == 0 and ppm.read_bytes()[-192:] == b"\xff\0\0" * 64, "todo rojo")
 
     # Un motivo girado, frente a sus celdas dibujadas una a una con el mismo giro.
     giro, celda = b".8 .6 -.6 .8 3 5", b"1 0 0 rg 0 0 5 10 re f 0 0 1 rg 5 5 5 5 re f"

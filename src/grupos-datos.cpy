@@ -24,7 +24,7 @@
     05 ba-tapa              binary-char unsigned occurs 16777216.
 01  hoja-puntero            usage pointer value null.
 01  hoja-bytes              binary-double value 0.
-01  mascaras-puntero        usage pointer.
+01  mascaras-puntero        usage pointer value null.
 01  tablas-pedidas          binary-long value 0.
 01  capa-n                  binary-long value 0.
 01  capas.

@@ -68,5 +68,4 @@ olvidar-pagina.
     move -1 to cir-medio
     move low-values to recorte-ultimo
     move zona-fin to lim
-    move x"010203" to fila-color-rgb
-    call "free" using by value mascaras-puntero.
+    move x"010203" to fila-color-rgb.

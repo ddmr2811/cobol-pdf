@@ -310,10 +310,14 @@ pedir-lienzo.
         set capa-forma(capa-i) to null
     end-perform
     set malla-puntero to null
-    move max-mascara to reserva
-    call "calloc" using by value reserva uno-largo returning puntero
-    set address of mascaras to puntero
-    set mascaras-puntero to puntero.
+*>  Sirve de una pagina a otra: cada mascara se borra al empezarla, y macOS
+*>  tarda en limpiar un trozo tan grande si se devuelve y se vuelve a pedir.
+    if mascaras-puntero = null
+        move max-mascara to reserva
+        call "calloc" using by value reserva uno-largo
+            returning mascaras-puntero
+        set address of mascaras to mascaras-puntero
+    end-if.
 
 pedir-hoja-propia.
     if hoja-puntero = null or total-bytes not = hoja-bytes

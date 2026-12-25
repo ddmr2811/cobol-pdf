@@ -389,6 +389,63 @@ cerrar-subruta-figura.
         perform anadir-arista
     end-if.
 
+*> Dos lados derechos y filas enteras, con un color opaco: todas las filas son
+*> iguales y la cobertura se calcula una vez. Deja entera = 1 si vale.
+llenar-entera.
+    move 0 to entera
+    if arista-n not = 2 or destino not = 1 or pintura not = 1
+            or eg-mascara not = 0 or pinta-alfa not = 255
+            or eg-mezcla not = 0 or eg-suave not = 0 or calada-ya not = 0
+            or forma-ya not = 0 or capa-n not = 0
+        exit paragraph
+    end-if
+    divide figura-ini by 8 giving fila remainder sub-a
+    divide figura-fin by 8 giving entera-fin remainder sub-b
+    if sub-a not = 0 or sub-b not = 0
+            or ar-fin(1) not = ar-fin(2) or ar-sig(1) not = 0
+            or ar-sig(2) not = 1 or ar-dx-p(1) not = null
+            or ar-dx-p(2) not = null
+        exit paragraph
+    end-if
+    compute tramo-xa = function max(recorte-xa
+        function min(ar-x(1) ar-x(2)))
+    compute tramo-xb = function min(recorte-xb
+        function max(ar-x(1) ar-x(2)))
+    if tramo-xa >= tramo-xb or tramo-xa-ent = tramo-xb-ent
+        exit paragraph
+    end-if
+    move 1 to entera
+    move 0 to cubo(figura-ini + 1)
+    perform preparar-fila-color
+    move tramo-xa-ent to entera-de
+    move tramo-xb-ent to entera-a
+    if tramo-xa-frac not = 0
+        add 1 to entera-de
+    end-if
+    compute tirada = (entera-a - entera-de) * 3
+    perform until fila >= entera-fin
+        if fila-mia(fila + 1) = 1
+            compute octeto-px = (fila * ancho-px + entera-de) * 3 + 1
+            if tirada > 0
+                move fila-color(1:tirada) to lienzo-texto(octeto-px:tirada)
+            end-if
+            if tramo-xa-frac not = 0
+                subtract 3 from octeto-px
+                compute cubierto = (256 - tramo-xa-frac) * 8
+                move alfa-de(cubierto + 1) to alfa
+                perform mezclar-pixel
+                add 3 to octeto-px
+            end-if
+            if tramo-xb-frac not = 0
+                add tirada to octeto-px
+                compute cubierto = tramo-xb-frac * 8
+                move alfa-de(cubierto + 1) to alfa
+                perform mezclar-pixel
+            end-if
+        end-if
+        add 1 to fila
+    end-perform.
+
 *> regla-par: 0 nonzero, 1 even-odd. Pinta segun destino y pintura.
 rasterizar.
     if figura-fin < 0

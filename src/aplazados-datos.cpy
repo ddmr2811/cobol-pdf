@@ -8,6 +8,7 @@
 01  apl-racha               binary-long value 0.
 01  apl-recortado           binary-long value 0.
 01  apl-por-franjas         binary-long value 0.
+01  apl-llamada             binary-long value 0.
 01  apl-tapa                binary-long.
 *> Nivel de q en el que se hizo la mascara.
 01  apl-nivel               binary-long value 0.

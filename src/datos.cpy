@@ -747,6 +747,10 @@ copy "jbig2-datos.cpy".
 01  acum-bloque             binary-long.
 01  acum-bloque-fin         binary-long.
 01  arista-n                binary-long.
+01  entera                  binary-long value 0.
+01  entera-de               binary-long.
+01  entera-a                binary-long.
+01  entera-fin              binary-long.
 01  arista                  binary-long.
 01  activa-n                binary-long.
 01  activa                  binary-long.

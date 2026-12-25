@@ -45,7 +45,9 @@ interpretar.
                 exit perform
         end-evaluate
     end-perform
-    if apl-por-franjas = 0 and (apl-activa = 1 or apl-racha > 0)
+*>  Por franjas solo sigue pendiente entre los trozos del primer nivel.
+    if (apl-por-franjas = 0 or llamada-n > apl-llamada)
+            and (apl-activa = 1 or apl-racha > 0)
         perform soltar-aplazado
     end-if.
 
@@ -407,13 +409,17 @@ rellenar-ruta.
     end-if
     perform preparar-relleno
     if eg-rell-patron not = 0
+        perform soltar-aplazado
         perform rellenar-con-patron
     else
         perform mirar-aplazado
         if apl-tapa = 0
             perform figura-desde-ruta
             perform apuntar-bordes
-            perform rasterizar
+            perform llenar-entera
+            if entera = 0
+                perform rasterizar
+            end-if
         end-if
     end-if.
 
@@ -1345,6 +1351,12 @@ leer-indexado.
     perform saltar-valor
     perform leer-token
     move tok-ent to es-maximo(esp-hallado)
+    if tok-ent < 0
+        move 0 to es-maximo(esp-hallado)
+    end-if
+    if tok-ent > 255
+        move 255 to es-maximo(esp-hallado)
+    end-if
     move lugar to val-pos
     perform resolver
     move val-pos to lugar
